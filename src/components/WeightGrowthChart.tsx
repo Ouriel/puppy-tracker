@@ -154,8 +154,8 @@ export const WeightGrowthChart: React.FC<WeightGrowthChartProps> = ({
       value: pace ? t.health.dailyGain.replace('{grams}', formatChange(pace.gramsPerDay, lang)) : '—',
       sub: pace ? t.weightChart.paceOver.replace('{days}', String(pace.days)) : trusted.length < 2 ? t.weightChart.paceNeedsTwo : t.weightChart.paceNeedsWeek,
     },
-    // An unknown breed and no adult weight typed: the breed figure is a made-up 13 kg, so none before a weigh-in
-    model.bandAdultKg === null && !lastTrusted
+    // An unknown breed and no adult weight typed: the breed figure is a made-up 13 kg, so none before a weigh-in from 4 weeks
+    model.isAdultMadeUp
       ? { id: 'adult', label: t.weightChart.adult, value: '—', sub: t.weightChart.adultNeedsWeighIn }
       : {
         id: 'adult',

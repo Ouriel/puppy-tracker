@@ -714,3 +714,12 @@ describe('Pee card states (review 2026-12-13)', () => {
     expect(result.peeReason).toBe('First pee of the day (~07:00)');
   });
 });
+
+it('the post-meal pee card\'s baseline is the card without the meal: "Before bed (~22:00)" here, not last pee + interval', () => {
+  const logs = [logAt('pee', '2026-09-15', '20:00')];
+  const withoutMeal = predictAt(logs, threeMonthsOld, '2026-09-15', '20:45', NIGHT_22_TO_07);
+  expect([withoutMeal.peeReason, at(withoutMeal.nextPeeExpectedAt!)]).toEqual(['Before bed (~22:00)', '2026-09-15 22:00']);
+  const withMeal = predictAt([...logs, logAt('food', '2026-09-15', '20:40', { quantityGrams: 60 })], threeMonthsOld, '2026-09-15', '20:45', NIGHT_22_TO_07);
+  expect(withMeal.peeMode).toBe('post_meal_override');
+  expect(withMeal.standardPeeExpectedAt).toEqual(withoutMeal.nextPeeExpectedAt);
+});

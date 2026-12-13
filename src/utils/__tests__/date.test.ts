@@ -169,3 +169,9 @@ describe('the 04:00 day and wall times on DST nights (Europe/Paris)', () => {
     expect(getOccurrenceOfClockTimeInTimezone(new Date('2026-10-25T12:00:00+01:00'), 1.5, 'Europe/Paris').toISOString()).toBe('2026-10-24T23:30:00.000Z');
   });
 });
+
+it('a clock time in the hour skipped in spring is the hour after, east and west of UTC', () => {
+  expect(getOccurrenceOfClockTimeInTimezone(new Date('2026-03-29T12:00:00+02:00'), 2.5, 'Europe/Paris').toISOString()).toBe('2026-03-29T01:30:00.000Z'); // 03:30 CEST
+  expect(getOccurrenceOfClockTimeInTimezone(new Date('2027-03-14T12:00:00-04:00'), 2.5, 'America/New_York').toISOString()).toBe('2027-03-14T07:30:00.000Z'); // 03:30 EDT
+  expect(getOccurrenceOfClockTimeInTimezone(new Date('2027-03-14T12:00:00-04:00'), 1.5, 'America/New_York').toISOString()).toBe('2027-03-14T06:30:00.000Z'); // 01:30 EST
+});

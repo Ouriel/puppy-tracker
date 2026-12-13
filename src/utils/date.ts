@@ -141,27 +141,20 @@ function createDateInTimezone(dateStr: string, timeStr: string, timeZone?: strin
       hour12: false,
     });
 
-    const parts = formatter.formatToParts(utcDate);
-    const getPart = (type: string) => parseInt(parts.find((part) => part.type === type)?.value || '0', 10);
-
-    let formattedHour = getPart('hour');
-    if (formattedHour === 24) formattedHour = 0;
-    const targetTimeInTz = Date.UTC(
-      getPart('year'),
-      getPart('month') - 1,
-      getPart('day'),
-      formattedHour,
-      getPart('minute'),
-      getPart('second')
-    );
-
-    const offsetMs = targetTimeInTz - utcDate.getTime();
+    // The zone's offset from UTC at an instant
+    const offsetAt = (instant: Date) => {
+      const parts = formatter.formatToParts(instant);
+      const getPart = (type: string) => parseInt(parts.find((part) => part.type === type)?.value || '0', 10);
+      return Date.UTC(getPart('year'), getPart('month') - 1, getPart('day'), getPart('hour') % 24, getPart('minute'), getPart('second')) - instant.getTime();
+    };
     // The offset at the naive UTC instant can be the wrong side of a DST change: read it again at the first guess
-    const guess = new Date(utcDate.getTime() - offsetMs);
-    const guessParts = formatter.formatToParts(guess);
-    const getGuessPart = (type: string) => parseInt(guessParts.find((part) => part.type === type)?.value || '0', 10);
-    const guessOffsetMs = Date.UTC(getGuessPart('year'), getGuessPart('month') - 1, getGuessPart('day'), getGuessPart('hour') % 24, getGuessPart('minute'), getGuessPart('second')) - guess.getTime();
-    return new Date(utcDate.getTime() - guessOffsetMs);
+    const firstGuess = new Date(utcDate.getTime() - offsetAt(utcDate));
+    const secondGuess = new Date(utcDate.getTime() - offsetAt(firstGuess));
+    const showsAskedTime = (instant: Date) => instant.getTime() + offsetAt(instant) === utcDate.getTime();
+    if (showsAskedTime(secondGuess)) return secondGuess;
+    if (showsAskedTime(firstGuess)) return firstGuess;
+    // A time in the hour skipped in spring: the later guess (02:30 becomes 03:30), as Date does, east or west of UTC
+    return new Date(Math.max(firstGuess.getTime(), secondGuess.getTime()));
   } catch {
     return new Date(year, (month || 1) - 1, day || 1, hours || 0, minutes || 0);
   }

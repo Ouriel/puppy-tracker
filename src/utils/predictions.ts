@@ -784,12 +784,15 @@ export function predictNextPee(
   const isDeepNight = isDeepNightTime(standardExpectedAt, learnedPee.intervalMins, sleepSchedule, tz, now);
   // The pee pre-bed outing ends at bedtime + half the interval, at most 90 min: half a long interval would keep an overdue card until about bedtime + 4 h.
   // A post-meal reminder keeps the uncapped bedtime + half the interval.
-  const preBedWindowMins = isPostMealReminder ? learnedPee.intervalMins / 2 : Math.min(learnedPee.intervalMins / 2, 90);
-  const preservePreBed = shouldPreservePreBedPotty(lastPeeTime, learnedPee.intervalMins, preBedWindowMins, now, sleepSchedule, tz);
+  const preservePreBedWithoutMeal = shouldPreservePreBedPotty(lastPeeTime, learnedPee.intervalMins, Math.min(learnedPee.intervalMins / 2, 90), now, sleepSchedule, tz);
+  const preservePreBed = isPostMealReminder
+    ? shouldPreservePreBedPotty(lastPeeTime, learnedPee.intervalMins, learnedPee.intervalMins / 2, now, sleepSchedule, tz)
+    : preservePreBedWithoutMeal;
 
   let nextExpectedAt: Date = standardExpectedAt;
   let mode: ScheduleMode = 'daytime_baseline';
   let reason = '';
+  let baselineExpectedAt = standardExpectedAt;
   const wakeH = Math.floor(sleepSchedule.wakeupHour);
   const wakeM = Math.round((sleepSchedule.wakeupHour - wakeH) * 60);
   const wakeupStr = sleepSchedule.wakeupStr || `${String(wakeH).padStart(2, '0')}:${String(wakeM).padStart(2, '0')}`;
@@ -815,7 +818,8 @@ export function predictNextPee(
   const nightTarget = isMidNightBreak ? new Date(breakTarget) : nextWakeup;
   const nightReason = isMidNightBreak ? 'Night mode: Young puppy mid-night potty break' : `Morning outing (~${wakeupStr})`;
 
-  if (isNightTime && !preservePreBed) {
+  // The card without the meal; a post-meal reminder then replaces it and keeps its time as the baseline line
+  if (isNightTime && !preservePreBedWithoutMeal) {
     mode = 'night_sleep';
     nextExpectedAt = nightTarget;
     reason = nightReason;
@@ -825,17 +829,13 @@ export function predictNextPee(
     const todayWakeup = getOccurrenceOfClockTimeInTimezone(now, sleepSchedule.wakeupHour, tz, 0);
     nextExpectedAt = todayWakeup;
     reason = `First pee of the day (~${wakeupStr})`;
-  } else if (isPostMealReminder) {
-    mode = 'post_meal_override';
-    nextExpectedAt = new Date(foodTime + postMealPeeDelay * 60 * 1000);
-    reason = `Post-meal potty break (~${postMealPeeDelay}m after food)`;
   } else {
     mode = 'daytime_baseline';
     const bedtime = getRelevantBedtime(now, sleepSchedule, tz);
-    if (isDeepNight && !preservePreBed) {
+    if (isDeepNight && !preservePreBedWithoutMeal) {
       nextExpectedAt = nightTarget;
       reason = nightReason;
-    } else if (preservePreBed && lastPeeTime < bedtime.getTime() && standardExpectedAt.getTime() > bedtime.getTime()) {
+    } else if (preservePreBedWithoutMeal && lastPeeTime < bedtime.getTime() && standardExpectedAt.getTime() > bedtime.getTime()) {
       // Due after bedtime: the last walk before bed (vets: a last potty break right before sleep), not a time nobody is up
       nextExpectedAt = bedtime;
       reason = `Before bed (~${formatLocalTime(bedtime, tz)})`;
@@ -845,6 +845,13 @@ export function predictNextPee(
         ? `Learned average: ~${formatMinutesToXhXX(learnedPee.intervalMins)} bladder interval`
         : `Standard bladder interval (~${formatMinutesToXhXX(learnedPee.intervalMins)})`;
     }
+  }
+  // Not at night (the post-meal reminder keeps a pre-bed window up to bedtime + half the interval) nor before today's first pee
+  if (isPostMealReminder && !(isNightTime && !preservePreBed) && !(todayPees.length === 0 && !isNightTime)) {
+    baselineExpectedAt = nextExpectedAt;
+    mode = 'post_meal_override';
+    nextExpectedAt = new Date(foodTime + postMealPeeDelay * 60 * 1000);
+    reason = `Post-meal potty break (~${postMealPeeDelay}m after food)`;
   }
 
   const diffMins = (nextExpectedAt.getTime() - now.getTime()) / 60000;
@@ -858,7 +865,7 @@ export function predictNextPee(
 
   return {
     nextExpectedAt,
-    standardExpectedAt,
+    standardExpectedAt: baselineExpectedAt,
     deltaMins,
     mode,
     urgency,
@@ -1041,7 +1048,7 @@ export function predictNextPoop(
     const nextWalk = walk?.nextExpectedAt ?? null;
     const earliestWalkMins = Math.max(90, learnedPoop.lowerQuartileMins - learnedPoop.deltaMins);
     // Tonight's bedtime: the first after today's 04:00, also for a dog up before its learned wake-up
-    const todayStart = getOccurrenceOfClockTimeInTimezone(new Date(now.getTime() - 4 * 60 * 60 * 1000), 4, tz, 0);
+    const todayStart = getOccurrenceOfClockTimeInTimezone(now, 4, tz, getLocalHour(now, tz) < 4 ? -1 : 0);
     const tonightBedtime = getNextOccurrenceOfClockTime(todayStart, sleepSchedule.bedtimeHour, tz);
     const isNextWalkDue = nextWalk !== null
       && nextWalk.getTime() >= lastPoopTime + earliestWalkMins * 60 * 1000
@@ -1225,7 +1232,7 @@ export function predictNextFood(
     } else {
       // Today's occurrence of a usual meal time (the day ends at 04:00: a time past 24 h falls on the next date)
       const usualTimeToday = (mins: number) => getOccurrenceOfClockTimeInTimezone(
-        new Date(now.getTime() - 4 * 60 * 60 * 1000), (mins / 60) % 24, tz, mins >= 24 * 60 ? 1 : 0
+        now, (mins / 60) % 24, tz, (getLocalHour(now, tz) < 4 ? -1 : 0) + (mins >= 24 * 60 ? 1 : 0)
       ).getTime();
       const eatenUsual = usualTimeToday(mealSchedule[todayMeals.length - 1]);
       const nextUsual = usualTimeToday(mealSchedule[todayMeals.length]);

@@ -195,6 +195,8 @@ export function getWeightChartModel(activities: Activity[], profile: PuppyProfil
     effective: getEffectivePuppyWeight(profile, activities),
     pace: getMeasuredPace(trusted),
     bandAdultKg: getKnownAdultWeight(profile),
+    // A breed the app does not know, no adult weight typed and no weigh-in from 4 weeks: the adult figure would be a made-up 13 kg
+    isAdultMadeUp: getKnownAdultWeight(profile) === null && !trusted.some((entry) => getAgeInWeeks(profile.birthDate, entry.timestamp) >= 4),
     category: getWalthamCategory(getExpectedAdultWeight(profile.breed, profile.gender, profile.expectedAdultWeightKg)),
     todayWeeks: getAgeInWeeks(profile.birthDate),
   };

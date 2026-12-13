@@ -45,19 +45,18 @@ export const DogHealthSummary: React.FC<DogHealthSummaryProps> = React.memo(({
   // Extract weight metrics (Last Logged, Assumed Current, Probable Adult Range via empirical trajectory)
   const weightData = useMemo(() => {
     // The passport chart's model: a weigh-in that looks like a typo stays out until edited
-    const { trusted, projection, effective, pace, bandAdultKg } = getWeightChartModel(weightActivities, profile);
+    const { trusted, projection, effective, pace, isAdultMadeUp } = getWeightChartModel(weightActivities, profile);
     const lastEntry = trusted.length > 0 ? trusted[trusted.length - 1] : null;
     const lastLogDateStr = lastEntry ? formatShortDate(lastEntry.timestamp, lang as 'en' | 'fr') : null;
     const lastLogAgeWeeks = lastEntry && profile.birthDate ? getPuppyAge(profile.birthDate, lastEntry.timestamp).weeks : null;
 
-    // A breed the app does not know, no adult weight typed and no weigh-in: the adult and today's figures would be made up (the passport chart hides them too)
-    const isMadeUp = bandAdultKg === null && !lastEntry;
+    // A breed the app does not know, no adult weight typed and no weigh-in from 4 weeks: the adult and today's figures would be made up (the passport chart hides them too)
     return {
       lastWeightKg: effective.lastLoggedWeight,
       lastLogDateStr,
       lastLogAgeWeeks,
-      assumedCurrentKg: isMadeUp ? null : effective.estimatedCurrentWeight,
-      adultRangeStr: isMadeUp ? '—' : formatKgRange(projection.minAdultKg, projection.maxAdultKg, lang),
+      assumedCurrentKg: isAdultMadeUp ? null : effective.estimatedCurrentWeight,
+      adultRangeStr: isAdultMadeUp ? '—' : formatKgRange(projection.minAdultKg, projection.maxAdultKg, lang),
       pace,
     };
   }, [weightActivities, profile, lang]);

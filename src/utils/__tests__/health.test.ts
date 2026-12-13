@@ -689,13 +689,31 @@ describe('Vaccine and product names, primary courses (review 2026-12-13)', () =>
   });
 
   it('each product named in a protocol entry is that product: "Milprazon", "Drontal Chiot", "Strantel"', () => {
-    for (const typedName of ['Milprazon', 'Milprazikan', 'Drontal Chiot', 'Strantel', 'Biocanina']) {
+    for (const typedName of ['Milprazon', 'Milprazikan', 'Drontal Chiot', 'Strantel']) {
       expect(getProtections({ type: 'deworming', name: typedName }), typedName).toEqual(['worms']);
     }
     expect(calculateNextAntiparasiticDate('2026-11-01', 'Milprazon', '2026-09-01')).toBe('2026-11-15');
     const drontal = dose('drontal', 'Drontal Chiot', '2026-09-01', '2026-10-01');
     const milpro = dose('milpro', 'Milpro', '2026-10-01', '2026-11-01');
     expect(getHealthRecordStatus(drontal, [drontal, milpro])).toBe('fulfilled');
+  });
+
+  it('a brand in an entry\'s name is no product: a "Biocanina pipette antipuces" does not renew a wormer', () => {
+    expect(getProtections({ type: 'deworming', name: 'Biocanina pipette antipuces' })).toBeNull();
+    const milpro = dose('milpro', 'Milpro', '2026-10-01', '2026-11-01');
+    const pipette = dose('pipette', 'Biocanina pipette antipuces', '2026-11-05', '2026-12-05');
+    atParisTime('2026-11-10T10:00:00+01:00', () => expect(getHealthRecordStatus(milpro, [milpro, pipette])).toBe('overdue'));
+  });
+
+  it('CHPPi names that include lepto say L4: "CHPPiL4", "DHPPiL4", "CHPPiL", "CHPPi + Lepto" are yearly and renew the L4 line', () => {
+    for (const typedName of ['CHPPiL4', 'DHPPiL4', 'CHPPiL', 'CHPPi + Lepto']) {
+      expect(calculateNextVaccineBooster('2026-07-22', typedName, '2024-01-01'), typedName).toBe('2027-07-22');
+    }
+    const l4 = shot('l4', 'L4 (Leptospirose 4 souches)', '2026-01-15', '2027-01-15');
+    const typed = shot('typed', 'CHPPiL4', '2026-07-22', '2027-07-22');
+    atParisTime('2027-03-01T10:00:00+01:00', () => expect(getHealthRecordStatus(l4, [l4, typed])).toBe('fulfilled'));
+    // An L4 booster after it is yearly, not a first dose
+    expect(calculateNextVaccineBooster('2027-07-22', 'L4 (Leptospirose 4 souches)', '2024-01-01', [typed])).toBe('2028-07-22');
   });
 
   it('Stronghold Plus is a cat product: the dog list says Stronghold only, and an older "Stronghold / Stronghold Plus" record is still Stronghold', () => {
