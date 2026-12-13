@@ -745,3 +745,30 @@ describe('Vaccine and product names, primary courses (review 2026-12-13)', () =>
     atParisTime('2029-06-01T10:00:00+02:00', () => expect(getNextDue(records).map((item) => [item.record.id, item.urgency])).toEqual([['l4-b', 'soon']]));
   });
 });
+
+describe('Withdrawn products (France, checked 2026-12-13)', () => {
+  const withdrawn = /eurican lr|bronchi-shield|eurican piro|nobivac piro|canileish/i;
+
+  it('the vaccine picker lists none of them: Eurican LR, Bronchi-Shield, Eurican Piro, Nobivac Piro, CaniLeish', () => {
+    for (const vaccine of getHealthProtocols().vaccines) {
+      expect(vaccine.name, vaccine.id).not.toMatch(withdrawn);
+      expect(vaccine.fullName, vaccine.id).not.toMatch(withdrawn);
+    }
+  });
+
+  it('a record stored under an old name keeps its vaccine, short name and booster rules', () => {
+    const oldNames: Array<[string, string, string]> = [
+      ['Rage (Eurican LR / Nobivac Rabies / Versiguard / Rabisin)', 'rage', 'Rage'],
+      ['Toux de Chenil (Nobivac KC / Bronchi-Shield)', 'kc', 'Toux de chenil'],
+      ['Piroplasmose (Eurican Piro / Nobivac Piro)', 'piroplasmose', 'Piroplasmose'],
+      ['Leishmaniose (LetiFend / CaniLeish)', 'leishmaniose', 'Leishmaniose'],
+    ];
+    for (const [name, id, shortName] of oldNames) {
+      expect(findVaccineProtocol(name)?.id, name).toBe(id);
+      expect(getRecordShortName({ type: 'vaccination', name, productName: null }, 'fr'), name).toBe(shortName);
+    }
+    // Typed brand names still resolve
+    expect(findVaccineProtocol('CaniLeish')?.id).toBe('leishmaniose');
+    expect(findVaccineProtocol('Pirodog')?.id).toBe('piroplasmose');
+  });
+});

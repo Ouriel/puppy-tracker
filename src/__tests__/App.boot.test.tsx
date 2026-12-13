@@ -1173,7 +1173,7 @@ describe('the health passport while its data loads', () => {
   };
   const overdueRabies: HealthRecord = {
     id: 'hr-rabies', householdId: 'hh-1', puppyId: puppy.id, type: 'vaccination',
-    name: 'Rage (Eurican LR / Nobivac Rabies / Versiguard / Rabisin)', date: '2025-01-10', boosterDate: '2026-01-10',
+    name: 'Rage (Nobivac Rage / Versiguard / Rabisin)', date: '2025-01-10', boosterDate: '2026-01-10',
   };
 
   it('offline: "Offline, data from HH:mm", then one line saying the health book is unavailable', async () => {
@@ -1786,7 +1786,7 @@ describe('a quick log not sent and app updates', () => {
 describe('"Done" on the dashboard card', () => {
   const dueRabies: HealthRecord = {
     id: 'hr-rabies', householdId: 'hh-1', puppyId: puppy.id, type: 'vaccination',
-    name: 'Rage (Eurican LR / Nobivac Rabies / Versiguard / Rabisin)', date: '2025-01-10', boosterDate: '2026-01-10',
+    name: 'Rage (Nobivac Rage / Versiguard / Rabisin)', date: '2025-01-10', boosterDate: '2026-01-10',
   };
 
   it('opens the passport on that vaccine\'s add form, dated today', async () => {
