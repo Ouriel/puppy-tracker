@@ -49,7 +49,7 @@ const BRAND_ALIASES = new Set(['eurican', 'nobivac', 'versican', 'canigen']);
  * though the without-L4 alias 'nobivac dhppi' is longer than 'dhppi'.
  * A name typed under "Autre…" matching none of them is a vaccine of its own: 12 months, its own renewal key.
  */
-function findVaccineProtocol(vaccineType: string) {
+export function findVaccineProtocol(vaccineType: string) {
   const typeLower = vaccineType.toLowerCase();
   const matchesPartially = (alias: string) => {
     const aliasLower = alias.toLowerCase();
@@ -101,7 +101,8 @@ const PRIMARY_COURSE_VACCINES: Record<string, string[]> = {
  * Suggested booster date, from the dog's age on the injection day (owner decision 2026-10-14, French practice):
  * - CHPPi family: a puppy dose before 16 weeks -> +1 month; a dose from 16 weeks to before 6 months (calendar) -> the
  *   1st birthday; a dose at 6 months or later (e.g. the annual booster given early) is not a puppy dose (owner decision
- *   2026-10-15): CHPPi + L4 yearly (L4 drives it), viral-only (CHPPi sans L4, Vanguard CPV) every 3 years from 16 months.
+ *   2026-10-15): yearly, except parvo alone (Vanguard CPV) every 3 years from the 1-year booster (12 months). CHPPi sans L4
+ *   stays yearly: its parainfluenza lasts a year, and the L4 booster brings the dog to the vet every year anyway (owner, 2026-12-13).
  * - L4 and Piroplasmose with no earlier dose in `earlierRecords`: +4 weeks, the primary course's 2nd dose.
  * - Other vaccines: their `defaultBoosterMonths` (12 when unknown).
  * With no birth date, a CHPPi-family dose gets +12 months.
@@ -117,8 +118,8 @@ export function calculateNextVaccineBooster(injectionDate: string, vaccineType: 
   if (ageOnInjectionDay && ageOnInjectionDay.weeks < 16) return addMonths(injectionDate, 1);
   if (birthDate && injectionDate.slice(0, 10) < addMonths(birthDate, 6)) return addMonths(birthDate, 12);
 
-  const isViralOnly = matched.id !== 'chppi_l4';
-  return addMonths(injectionDate, isViralOnly && !!birthDate && injectionDate.slice(0, 10) >= addMonths(birthDate, 16) ? 36 : 12);
+  const isParvoOnly = matched.id === 'vanguard_cpv';
+  return addMonths(injectionDate, isParvoOnly && !!birthDate && injectionDate.slice(0, 10) >= addMonths(birthDate, 12) ? 36 : 12);
 }
 
 export type HealthRecordDateError = 'dateRequired' | 'dateInFuture' | 'boosterBeforeDate';

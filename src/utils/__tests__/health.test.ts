@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { calculateNextVaccineBooster, calculateNextAntiparasiticDate, getAntiparasiticLabel, getHealthProtocols, getHealthRecordDateError, getHealthRecordStatus, getNextDue, getProtections, getRecordShortName } from '../health';
+import { calculateNextVaccineBooster, calculateNextAntiparasiticDate, findVaccineProtocol, getAntiparasiticLabel, getHealthProtocols, getHealthRecordDateError, getHealthRecordStatus, getNextDue, getProtections, getRecordShortName } from '../health';
 import { en } from '../../i18n/en';
 import { fr } from '../../i18n/fr';
 import type { HealthRecord } from '../../types';
@@ -115,18 +115,14 @@ describe('Health Passport — French Veterinary Protocol & Dataset Test Suite', 
     expect(nextDue).toBe('2027-07-22');
   });
 
-  it('calculates 36-month (3-year) triennial booster for viral-only vaccines (CHPPi sans L4, Vanguard CPV) from 16 months', () => {
-    // CHPPi sans L4 given at 18 months -> 36 months
-    const nextDueViral = calculateNextVaccineBooster('2026-07-22', 'chppi_sans_l4', '2025-01-22');
-    expect(nextDueViral).toBe('2029-07-22');
+  it('CHPPi sans L4 is yearly at every adult age (its parainfluenza lasts a year); parvo alone every 3 years from the 1-year booster', () => {
+    expect(calculateNextVaccineBooster('2026-07-22', 'chppi_sans_l4', '2025-01-22')).toBe('2027-07-22'); // 18 months
+    expect(calculateNextVaccineBooster('2026-07-22', 'chppi_sans_l4', '2022-07-22')).toBe('2027-07-22'); // 4 years
 
-    // 16 months on the injection day is the cutoff: triennial from 16, annual at 14
-    expect(calculateNextVaccineBooster('2026-07-22', 'chppi_sans_l4', '2025-03-22')).toBe('2029-07-22');
-    expect(calculateNextVaccineBooster('2026-07-22', 'chppi_sans_l4', '2025-05-22')).toBe('2027-07-22');
-
-    // Vanguard CPV given at 24 months -> 36 months
-    const nextDueCpv = calculateNextVaccineBooster('2026-07-22', 'vanguard_cpv', '2024-07-22');
-    expect(nextDueCpv).toBe('2029-07-22');
+    // 12 months on the injection day is the cutoff for parvo alone: the 1-year booster ends the primary course
+    expect(calculateNextVaccineBooster('2026-07-22', 'vanguard_cpv', '2025-07-22')).toBe('2029-07-22');
+    expect(calculateNextVaccineBooster('2026-07-21', 'vanguard_cpv', '2025-07-22')).toBe('2027-07-21');
+    expect(calculateNextVaccineBooster('2026-07-22', 'vanguard_cpv', '2024-07-22')).toBe('2029-07-22'); // 24 months
   });
 
   it('calculates 12-month annual booster for combined CHPPi + L4 even for adult dogs (L4 drives annual cadence)', () => {
@@ -221,12 +217,12 @@ describe('Health Passport — French Veterinary Protocol & Dataset Test Suite', 
   });
 
   it('a typed name saying L4 is CHPPi + L4, even after a brand ("Nobivac DHPPi + L4"); "sans L4" and a bare "Nobivac DHPPi" stay without L4', () => {
-    // 18 months on the injection day: CHPPi + L4 yearly (L4), the without-L4 vaccine every 3 years
+    // Both are yearly as adults: the name decides which line it renews
     for (const typedName of ['Nobivac DHPPi + L4', 'Nobivac DHPPi L4', 'Eurican DAPPi-L4', 'Eurican DAPPi + L4']) {
-      expect(calculateNextVaccineBooster('2026-07-22', typedName, '2025-01-22')).toBe('2027-07-22');
+      expect(findVaccineProtocol(typedName)?.id).toBe('chppi_l4');
     }
     for (const typedName of ['CHPPi sans L4', 'Nobivac DHPPi', 'Eurican DAPPi']) {
-      expect(calculateNextVaccineBooster('2026-07-22', typedName, '2025-01-22')).toBe('2029-07-22');
+      expect(findVaccineProtocol(typedName)?.id).toBe('chppi_sans_l4');
     }
     // An L4-only name stays L4: its first dose +4 weeks (primary course)
     expect(calculateNextVaccineBooster('2026-03-02', 'Lepto L4', '2026-01-05')).toBe('2026-03-30');
@@ -366,15 +362,16 @@ describe('Suggested next dates (pre-fill review items 11, 12, 13; TZ=Europe/Pari
       expect(calculateNextVaccineBooster('2026-12-29', 'chppi_l4', birthDate)).toBe('2027-12-29');
     });
 
-    it('from the 1st birthday, the adult rules apply unchanged (CHPPi + L4 yearly, viral-only every 3 years from 16 months)', () => {
+    it('from the 1st birthday, the adult rules apply unchanged (yearly, parvo alone every 3 years)', () => {
       expect(calculateNextVaccineBooster('2027-01-05', 'chppi_l4', birthDate)).toBe('2028-01-05');
       expect(calculateNextVaccineBooster('2027-01-05', 'chppi_sans_l4', birthDate)).toBe('2028-01-05'); // 12 months old
-      expect(calculateNextVaccineBooster('2027-07-05', 'chppi_sans_l4', birthDate)).toBe('2030-07-05'); // 18 months old
+      expect(calculateNextVaccineBooster('2027-07-05', 'chppi_sans_l4', birthDate)).toBe('2028-07-05'); // 18 months old
+      expect(calculateNextVaccineBooster('2027-01-05', 'vanguard_cpv', birthDate)).toBe('2030-01-05'); // the 1-year booster
     });
 
-    it('16 months is on the calendar, as 6 months is, not in average 30.4-day months', () => {
-      expect(calculateNextVaccineBooster('2026-05-15', 'chppi_sans_l4', '2025-01-15')).toBe('2029-05-15'); // exactly 16 months
-      expect(calculateNextVaccineBooster('2026-06-30', 'chppi_sans_l4', '2025-03-01')).toBe('2027-06-30'); // the day before
+    it('12 months is on the calendar, as 6 months is, not in average 30.4-day months', () => {
+      expect(calculateNextVaccineBooster('2026-03-31', 'vanguard_cpv', '2025-03-31')).toBe('2029-03-31'); // exactly 12 months
+      expect(calculateNextVaccineBooster('2026-03-30', 'vanguard_cpv', '2025-03-31')).toBe('2027-03-30'); // the day before
     });
 
     it('other vaccines keep their own interval, whatever the age', () => {
@@ -665,10 +662,10 @@ describe('Vaccine and product names, primary courses (review 2026-12-13)', () =>
 
   it('a CHPPi-family name that does not say L4 is the viral-only vaccine, whatever its brand, and never renews the L4 line; "L4R" says L4', () => {
     for (const typedName of ['DHPPi', 'CHPPi', 'DAPPi', 'Versican DHPPi', 'Canigen DHPPi', 'Nobivac DHPPi']) {
-      expect(calculateNextVaccineBooster('2026-07-22', typedName, '2025-01-22'), typedName).toBe('2029-07-22');
+      expect(findVaccineProtocol(typedName)?.id, typedName).toBe('chppi_sans_l4');
     }
-    expect(calculateNextVaccineBooster('2026-07-22', 'Versican Plus DHPPi/L4R', '2025-01-22')).toBe('2027-07-22');
-    expect(calculateNextVaccineBooster('2026-07-22', 'Nobivac', '2025-01-22')).toBe('2027-07-22'); // a brand alone: CHPPi + L4
+    expect(findVaccineProtocol('Versican Plus DHPPi/L4R')?.id).toBe('chppi_l4');
+    expect(findVaccineProtocol('Nobivac')?.id).toBe('chppi_l4'); // a brand alone: CHPPi + L4
     const l4 = shot('l4', 'L4 (Leptospirose 4 souches)', '2026-03-01', '2027-03-01');
     const dhppi = shot('dhppi', 'DHPPi', '2026-07-22', '2029-07-22');
     atParisTime('2026-12-13T10:00:00+01:00', () => expect(getNextDue([l4, dhppi]).map((item) => item.record.id)).toEqual(['l4', 'dhppi']));

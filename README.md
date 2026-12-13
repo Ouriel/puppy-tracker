@@ -122,8 +122,8 @@ Open it from the health summary, or at `/health-passport`. Under its title, one 
 |---|---|
 | CHPPi family, dose before 16 weeks | +1 month |
 | CHPPi family, dose from 16 weeks to before 6 months | the dog's 1st birthday |
-| CHPPi + L4, dose at 6 months or later | +1 year |
-| CHPPi without L4, or parvo only, at 6 months or later | +1 year; +3 years from 16 months of age |
+| CHPPi + L4 or CHPPi without L4, dose at 6 months or later | +1 year (parainfluenza lasts a year, and L4 brings the dog in yearly anyway) |
+| Parvo only, dose at 6 months or later | +1 year; +3 years from 12 months of age (the 1-year booster) |
 | L4 or piroplasmosis, first dose (no earlier dose logged; a CHPPi + L4 shot counts for L4) | +4 weeks, the primary course's 2nd dose |
 | L4 or piroplasmosis after an earlier dose; rabies, kennel cough, leishmaniasis | +1 year |
 
