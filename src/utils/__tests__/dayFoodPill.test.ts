@@ -49,3 +49,8 @@ describe('getDayFoodPill', () => {
     expect(getDayFoodPill(pastDay, meals(3, 'fr'), 'fr')).toEqual({ text: '240\u00a0g · 3 repas', tone: 'neutral' });
   });
 });
+
+it('today at 90 % of the gram goal is reached, as on the meal card', () => {
+  expect(getDayFoodPill({ isToday: true, totalFoodGrams: 216, mealsCount: 3, dailyGoalGrams: 240, targetMealsCount: 3 }, '3 meals', 'en').tone).toBe('goalReached');
+  expect(getDayFoodPill({ isToday: true, totalFoodGrams: 215, mealsCount: 3, dailyGoalGrams: 240, targetMealsCount: 3 }, '3 meals', 'en').tone).toBe('underGoal');
+});

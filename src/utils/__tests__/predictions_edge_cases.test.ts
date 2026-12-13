@@ -642,3 +642,75 @@ describe('P6: "Learned average" after 3 usable gaps', () => {
       .toMatchObject({ intervalMins: gapMinutes, sampleCount: 3, isLearned: true });
   });
 });
+
+describe('Pee card states (review 2026-12-13)', () => {
+  it('"Before bed" is calm, then amber 20 min before bedtime, then red after it', () => {
+    const logs = [logAt('pee', '2026-08-15', '19:00')]; // adult: 19:00 + 4 h = 23:00, past the 22:00 bedtime
+    const calm = predictAt(logs, adult, '2026-08-15', '21:00', NIGHT_22_TO_07);
+    expect([calm.peeReason, calm.peeUrgency, at(calm.nextPeeExpectedAt!)]).toEqual(['Before bed (~22:00)', 'safe', '2026-08-15 22:00']);
+    expect(predictAt(logs, adult, '2026-08-15', '21:45', NIGHT_22_TO_07).peeUrgency).toBe('soon');
+    const late = predictAt(logs, adult, '2026-08-15', '22:10', NIGHT_22_TO_07);
+    expect([late.peeMode, late.peeUrgency]).toEqual(['daytime_baseline', 'overdue']);
+  });
+
+  it('"First pee of the day" is calm, then amber 20 min before the wake-up, when the family is up early', () => {
+    const logs = [logAt('pee', '2026-08-14', '21:45'), logAt('food', '2026-08-15', '06:30', { quantityGrams: 60 })];
+    const calm = predictAt(logs, adult, '2026-08-15', '06:35', NIGHT_22_TO_07);
+    expect([calm.peeMode, calm.peeReason, calm.peeUrgency]).toEqual(['daytime_baseline', 'First pee of the day (~07:00)', 'safe']);
+    expect(predictAt(logs, adult, '2026-08-15', '06:45', NIGHT_22_TO_07).peeUrgency).toBe('soon');
+  });
+
+  it('"Post-meal potty break" is calm while its learned 30 min delay is more than 20 min away', () => {
+    const fourMonths = { ...PISTACHE, birthDate: '2026-04-15' };
+    const learnedDays = daysFrom('2026-08-12', 3).flatMap((day) => [logAt('food', day, '12:00', { quantityGrams: 60 }), logAt('pee', day, '12:30')]);
+    const today = [logAt('pee', '2026-08-15', '11:00'), logAt('food', '2026-08-15', '12:00', { quantityGrams: 60 })];
+    const result = predictAt([...learnedDays, ...today], fourMonths, '2026-08-15', '12:05', NIGHT_22_TO_07);
+    expect([result.peeMode, result.peeUrgency, result.peeReason]).toEqual(['post_meal_override', 'safe', 'Post-meal potty break (~30m after food)']);
+  });
+
+  it('a young puppy\'s break must come 45 min before a 05:30 wake-up: 04:44 yes, 04:46 no', () => {
+    const earlyRiser: SleepSchedule = { bedtimeHour: 21, wakeupHour: 5.5, bedtimeStr: '21:00', wakeupStr: '05:30' };
+    const lateWalk = (clockTime: string) => [logAt('pee', '2026-08-15', '23:30'), logAt('pee', '2026-08-16', clockTime)];
+    const inTime = predictAt(lateWalk('00:44'), twoMonthsOld, '2026-08-16', '01:00', earlyRiser);
+    expect([inTime.peeReason, at(inTime.nextPeeExpectedAt!)]).toEqual(['Night mode: Young puppy mid-night potty break', '2026-08-16 04:44']);
+    const tooLate = predictAt(lateWalk('00:46'), twoMonthsOld, '2026-08-16', '01:00', earlyRiser);
+    expect([tooLate.peeReason, at(tooLate.nextPeeExpectedAt!)]).toEqual(['Morning outing (~05:30)', '2026-08-16 05:30']);
+  });
+
+  it('a pee dated 2 h ahead is ignored by the pee card; one 30 s ahead counts', () => {
+    const now = paris('2026-08-15', '10:00');
+    const logs = [logAt('pee', '2026-08-15', '09:00')];
+    const typo = act('pee', new Date(now.getTime() + 2 * 60 * 60_000).toISOString());
+    const justAhead = act('pee', new Date(now.getTime() + 30_000).toISOString());
+    expect(at(calculatePredictions([typo, ...logs], adult, now, TIME_ZONE, NIGHT_22_TO_07).nextPeeExpectedAt!)).toBe('2026-08-15 13:00');
+    expect(at(calculatePredictions([justAhead, ...logs], adult, now, TIME_ZONE, NIGHT_22_TO_07).nextPeeExpectedAt!)).toBe('2026-08-15 14:00');
+  });
+
+  it('the age default is 1 h per month, at least 1 h and at most 4 h', () => {
+    const threeWeeks = { ...PISTACHE, birthDate: '2026-07-25' };
+    for (const [profile, expected] of [[threeWeeks, '~1h'], [twoMonthsOld, '~2h'], [adult, '~4h']] as const) {
+      expect(predictAt([logAt('pee', '2026-08-15', '10:00')], profile, '2026-08-15', '10:05', NIGHT_22_TO_07).peeReason).toBe(`Standard bladder interval (${expected})`);
+    }
+  });
+
+  it('up before the wake-up (a 05:15 pee ends the night): the 06:45 pee stays at 06:45, not a "Morning outing (~07:00)" that turns red at 06:45', () => {
+    const sixWeeks = { ...PISTACHE, birthDate: '2026-06-30' };
+    const logs = [logAt('pee', '2026-08-14', '21:45'), logAt('pee', '2026-08-15', '05:15')];
+    const result = predictAt(logs, sixWeeks, '2026-08-15', '05:20', NIGHT_22_TO_07);
+    expect([result.peeMode, result.peeReason, at(result.nextPeeExpectedAt!)]).toEqual(['daytime_baseline', 'Standard bladder interval (~1h30)', '2026-08-15 06:45']);
+  });
+
+  it('a 01:30 bedtime on both DST nights: "Before bed (~01:30)"', () => {
+    const lateNight: SleepSchedule = { bedtimeHour: 1.5, wakeupHour: 8.5, bedtimeStr: '01:30', wakeupStr: '08:30' };
+    const spring = calculatePredictions([act('pee', '2026-03-28T22:00:00+01:00')], adult, new Date('2026-03-28T23:00:00+01:00'), TIME_ZONE, lateNight);
+    expect([spring.peeReason, at(spring.nextPeeExpectedAt!)]).toEqual(['Before bed (~01:30)', '2026-03-29 01:30']);
+    const autumn = calculatePredictions([act('pee', '2026-10-24T22:00:00+02:00')], adult, new Date('2026-10-24T23:00:00+02:00'), TIME_ZONE, lateNight);
+    expect([autumn.peeReason, at(autumn.nextPeeExpectedAt!)]).toEqual(['Before bed (~01:30)', '2026-10-25 01:30']);
+  });
+
+  it('a 03:30 pee after the clocks go back belongs to the evening before: at 07:01 "First pee of the day"', () => {
+    const logs = [act('pee', '2026-10-24T21:00:00+02:00'), act('pee', '2026-10-25T03:30:00+01:00')];
+    const result = calculatePredictions(logs, { ...PISTACHE, birthDate: '2026-08-25' }, new Date('2026-10-25T07:01:00+01:00'), TIME_ZONE, NIGHT_22_TO_07);
+    expect(result.peeReason).toBe('First pee of the day (~07:00)');
+  });
+});

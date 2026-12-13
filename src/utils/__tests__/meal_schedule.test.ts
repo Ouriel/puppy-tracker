@@ -218,3 +218,41 @@ describe('meal times learned by rank, for any number of meals a day', () => {
     expect(clocks(detectMealSchedule([], 2, NIGHT_22_TO_07, TIME_ZONE))).toEqual(['07:00', '19:30']);
   });
 });
+
+describe('meal card urgencies and remaining portions (review 2026-12-13)', () => {
+  it('the next meal turns amber 30 min before its usual time and red once it is past', () => {
+    const routine = mealDays(['08:00', '12:30', '18:30'], 5);
+    const today = [act('food', '2026-09-06T08:00:00+02:00', { quantityGrams: 80 })];
+    const predictAt = (time: string) => calculatePredictions(newestFirst([...routine, ...today]), PISTACHE, new Date(`2026-09-06T${time}:00+02:00`), TIME_ZONE, NIGHT_22_TO_07);
+    expect(predictAt('11:59').foodUrgency).toBe('safe');
+    expect(predictAt('12:00').foodUrgency).toBe('soon');
+    const late = predictAt('12:31');
+    expect(late.foodReason).toBe('Meal 2 of 3 (~12:30)');
+    expect(late.foodUrgency).toBe('overdue');
+  });
+
+  it('a split breakfast counts as two meals: the rest of the grams come as a remaining portion, calm until it is near', () => {
+    const pred = calculatePredictions(
+      newestFirst([act('food', '2026-09-06T08:00:00+02:00', { quantityGrams: 50 }), act('food', '2026-09-06T08:20:00+02:00', { quantityGrams: 50 })]),
+      { ...PISTACHE, targetMealsPerDay: 2, dailyFoodGramGoal: 200 }, new Date('2026-09-06T10:00:00+02:00'), TIME_ZONE, NIGHT_22_TO_07);
+    expect(pred.foodReason).toBe('Remaining portion (spaced ~6.8h)'); // 08:20 + (22:00 - 08:20) / 2
+    expect(at(pred.nextFoodExpectedAt!)).toBe('2026-09-06 15:10');
+    expect(pred.foodUrgency).toBe('safe');
+    expect(pred.portionGrams).toBe(100);
+  });
+
+  it('one meal a day short of the gram goal: a remaining portion', () => {
+    const pred = calculatePredictions([act('food', '2026-09-06T08:00:00+02:00', { quantityGrams: 100 })],
+      { ...PISTACHE, targetMealsPerDay: 1, dailyFoodGramGoal: 200 }, new Date('2026-09-06T09:00:00+02:00'), TIME_ZONE, NIGHT_22_TO_07);
+    expect(pred.foodReason).toBe('Remaining portion (spaced ~7.0h)');
+    expect(at(pred.nextFoodExpectedAt!)).toBe('2026-09-06 15:00');
+  });
+
+  it('4 meals eaten by 18:30 with 80 % of the grams: no portion that close to bed; with 90 %: goal reached', () => {
+    const four = (grams: number) => ['07:00', '11:00', '15:00', '18:00'].map((time) => act('food', `2026-09-06T${time}:00+02:00`, { quantityGrams: grams }));
+    const profile = { ...PISTACHE, targetMealsPerDay: 4, dailyFoodGramGoal: 200 };
+    const now = new Date('2026-09-06T18:30:00+02:00');
+    expect(calculatePredictions(newestFirst(four(40)), profile, now, TIME_ZONE, NIGHT_22_TO_07).foodReason).toBe('Breakfast (~07:00, Meal 1 of 4)');
+    expect(calculatePredictions(newestFirst(four(45)), profile, now, TIME_ZONE, NIGHT_22_TO_07).foodReason).toBe('Daily goal reached (180g)');
+  });
+});

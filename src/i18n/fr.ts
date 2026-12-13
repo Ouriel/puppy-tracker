@@ -55,7 +55,7 @@ export const fr: TranslationKeys = {
     // Once the morning is over: the engine's breakfast time would be past, or in the evening
     firstMealNoTime: 'Prochain\u00a0: premier repas',
     withoutMeal: 'Repère',
-    vetDiarrhea: 'Laisse de l\'eau à disposition. Appelle le vétérinaire si cela dure plus de 24\u00a0h, ou tout de suite en cas de sang, de vomissements, de fatigue, ou si le chiot n\'a pas tous ses vaccins.',
+    vetDiarrhea: 'Laisse de l\'eau à disposition. Appelle le vétérinaire si cela dure plus de 24\u00a0h, ou tout de suite en cas de sang, de vomissements, de fatigue, s\'il ne mange ou ne boit plus, ou si le chiot n\'a pas tous ses vaccins.',
     vetHardStool: 'Laisse de l\'eau à disposition. Appelle le vétérinaire en l\'absence de selles pendant 48\u00a0h, ou en cas d\'efforts ou de vomissements.',
     feedMealNow: 'Donner le repas',
     activityFeed: 'Historique des activités',

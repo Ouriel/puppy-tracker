@@ -231,10 +231,5 @@
       "frequencyType": "every_12_weeks",
       "activeIngredients": "Fluralaner"
     }
-  ],
-  "esccapGuidelines": {
-    "under2Months": "Toutes les 2 semaines jusqu'au sevrage",
-    "twoToSixMonths": "Une fois par mois (mensuel)",
-    "over6Months": "3 à 4 fois par an (trimestriel / au changement de saison)"
-  }
+  ]
 }

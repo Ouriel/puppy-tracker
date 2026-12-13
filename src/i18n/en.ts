@@ -50,7 +50,7 @@ export const en = {
     // Once the morning is over: the engine's breakfast time would be past, or in the evening
     firstMealNoTime: 'Next: first meal',
     withoutMeal: 'Baseline',
-    vetDiarrhea: 'Keep water available. Call your vet if it lasts more than 24h, or now if there is blood, vomiting, tiredness, or the puppy is not fully vaccinated.',
+    vetDiarrhea: 'Keep water available. Call your vet if it lasts more than 24h, or now if there is blood, vomiting, tiredness, it stops eating or drinking, or the puppy is not fully vaccinated.',
     vetHardStool: 'Keep water available. Call your vet if there is no stool for 48h, or if there is straining or vomiting.',
     feedMealNow: 'Feed meal now',
     activityFeed: 'Activity feed',

@@ -1000,6 +1000,102 @@ describe('predictions utility — comprehensive test suite', () => {
       expect(at(pred.nextPoopExpectedAt!)).toBe('2026-08-15 09:35');
       expect(pred.poopUrgency).toBe('safe');
     });
+
+    it('a late walk is due now on the poop card, never a past time', () => {
+      const pred = predictAt(morning, '17:00');
+
+      expect(pred.poopReason).toBe('Next walk (~16:30)');
+      expect(at(pred.nextPoopExpectedAt!)).toBe('2026-08-14 17:00');
+      expect(pred.poopUrgency).toBe('soon');
+    });
+
+    it('after tonight\'s last walk without a poop: the morning outing, not a red card until bedtime', () => {
+      const pred = predictAt([...morning, act('pee', '2026-08-14T16:30:00+02:00'), act('pee', '2026-08-14T22:00:00+02:00')], '22:10');
+
+      expect(pred.poopReason).toBe('Morning outing (~09:35)');
+      expect(at(pred.nextPoopExpectedAt!)).toBe('2026-08-15 09:35');
+      expect(pred.poopUrgency).toBe('safe');
+    });
+
+    it('a dog up before its learned wake-up that has done its usual poops: tomorrow\'s morning outing, not today\'s', () => {
+      const early = [
+        act('pee', '2026-08-14T06:30:00+02:00'), act('poop', '2026-08-14T06:35:00+02:00'),
+        act('pee', '2026-08-14T08:30:00+02:00'), act('poop', '2026-08-14T08:35:00+02:00'),
+      ];
+      const pred = predictAt(early, '09:10');
+
+      expect(pred.poopReason).toBe('Morning outing (~09:35)');
+      expect(at(pred.nextPoopExpectedAt!)).toBe('2026-08-15 09:35');
+      expect(pred.poopUrgency).toBe('safe');
+    });
+
+    it('a dog with no pee logs gets no walk target: the same-day interval', () => {
+      const poopsOnly = ['2026-08-10', '2026-08-11', '2026-08-12', '2026-08-13']
+        .flatMap((day) => [act('poop', `${day}T09:35:00+02:00`), act('poop', `${day}T16:35:00+02:00`)]);
+      const pred = calculatePredictions(newestFirst([...poopsOnly, act('poop', '2026-08-14T09:35:00+02:00')]), adult, new Date('2026-08-14T10:00:00+02:00'), 'Europe/Paris', schedule);
+
+      expect(pred.poopReason).toBe('Learned average: ~7h digestive interval');
+      expect(at(pred.nextPoopExpectedAt!)).toBe('2026-08-14 16:35');
+    });
+
+    it('under 5 poops in the 14 days the walk rule is off', () => {
+      const twoDays = ['2026-08-12', '2026-08-13'].flatMap((day) => [act('pee', `${day}T09:30:00+02:00`), act('poop', `${day}T09:35:00+02:00`), act('pee', `${day}T16:30:00+02:00`)]);
+      const pred = calculatePredictions(newestFirst([...twoDays, ...morning]), adult, new Date('2026-08-14T10:00:00+02:00'), 'Europe/Paris', schedule);
+
+      expect(pred.poopReason).toBe('Standard digestive interval (~6h)');
+      expect(at(pred.nextPoopExpectedAt!)).toBe('2026-08-14 15:35');
+    });
+
+    it('learns the usual count from 3 finished days: with 2, the day\'s 2nd poop does not end the day', () => {
+      const twoDays = ['2026-08-12', '2026-08-13'].flatMap(walkDay);
+      const today = [...morning, act('pee', '2026-08-14T16:30:00+02:00'), act('poop', '2026-08-14T16:35:00+02:00')];
+      const pred = calculatePredictions(newestFirst([...twoDays, ...today]), adult, new Date('2026-08-14T17:00:00+02:00'), 'Europe/Paris', schedule);
+
+      expect(pred.poopReason).toBe('Learned average: ~7h digestive interval');
+      expect(at(pred.nextPoopExpectedAt!)).toBe('2026-08-14 23:35');
+    });
+
+    it('a dog that poops once a day: after it, tomorrow\'s morning outing', () => {
+      const onceADay = ['2026-08-10', '2026-08-11', '2026-08-12', '2026-08-13'].flatMap((day) => [
+        act('pee', `${day}T09:30:00+02:00`), act('poop', `${day}T09:35:00+02:00`), act('pee', `${day}T16:30:00+02:00`), act('pee', `${day}T22:30:00+02:00`),
+      ]);
+      const pred = calculatePredictions(newestFirst([...onceADay, ...morning]), adult, new Date('2026-08-14T10:00:00+02:00'), 'Europe/Paris', schedule);
+
+      expect(pred.poopReason).toBe('Morning outing (~09:35)');
+      expect(at(pred.nextPoopExpectedAt!)).toBe('2026-08-15 09:35');
+      expect(pred.poopUrgency).toBe('safe');
+    });
+
+    it('a puppy that poops 4 times a day: the 3rd poop keeps the same-day interval, the 4th ends the day', () => {
+      const fourADay = (day: string) => ['07:05', '10:35', '14:05', '17:35'].map((time) => act('poop', `${day}T${time}:00+02:00`));
+      const logs = ['2026-08-10', '2026-08-11', '2026-08-12', '2026-08-13'].flatMap(fourADay);
+      const today = fourADay('2026-08-14');
+      const predict = (time: string, upTo: number) =>
+        calculatePredictions(newestFirst([...logs, ...today.slice(0, upTo)]), PISTACHE, new Date(`2026-08-14T${time}:00+02:00`), 'Europe/Paris', schedule);
+
+      const afterThird = predict('14:30', 3);
+      expect(afterThird.poopReason).toBe('Learned average: ~3h30 digestive interval');
+      expect(at(afterThird.nextPoopExpectedAt!)).toBe('2026-08-14 17:35');
+      const afterFourth = predict('18:00', 4);
+      expect(afterFourth.poopReason).toMatch(/^Morning outing/);
+      expect(at(afterFourth.nextPoopExpectedAt!).slice(0, 10)).toBe('2026-08-15');
+    });
+
+    it('a diarrhoea stool on a walk: hourly checks, not the next walk', () => {
+      const pred = predictAt([act('pee', '2026-08-14T09:30:00+02:00'), act('poop', '2026-08-14T09:35:00+02:00', { stoolConsistency: 'diarrhea' })], '10:00');
+
+      expect(pred.poopReason).toBe('Digestive alert: frequent checks recommended');
+      expect(at(pred.nextPoopExpectedAt!)).toBe('2026-08-14 10:35');
+      expect(pred.poopUrgency).toBe('soon');
+    });
+
+    it('a hard stool on a walk: the pause (1.4 x 7 h), not the next walk', () => {
+      const pred = predictAt([act('pee', '2026-08-14T09:30:00+02:00'), act('poop', '2026-08-14T09:35:00+02:00', { stoolConsistency: 'hard' })], '16:00');
+
+      expect(pred.poopReason).toBe('Digestive recovery: pause after hard stool');
+      expect(at(pred.nextPoopExpectedAt!)).toBe('2026-08-14 19:23');
+      expect(pred.poopUrgency).toBe('safe');
+    });
   });
 
   describe('Decoupled Predictors & Empirical Morning Sequence', () => {
@@ -1481,3 +1577,61 @@ describe('predictions utility — comprehensive test suite', () => {
   });
 });
 
+describe('Post-meal poop and pee cards (review 2026-12-13)', () => {
+  const puppy = { ...PISTACHE, birthDate: '2026-06-01' };
+
+  it('no poop yet today and a meal: a puppy under 3.5 months gets the post-meal poop break, then the first poop of the day', () => {
+    const logs = newestFirst([act('poop', '2026-08-13T19:00:00+02:00'), act('pee', '2026-08-14T07:00:00+02:00'), act('food', '2026-08-14T07:30:00+02:00')]);
+    const during = calculatePredictions(logs, puppy, new Date('2026-08-14T07:40:00+02:00'), 'Europe/Paris');
+    expect(during.poopMode).toBe('post_meal_override');
+    expect(during.poopReason).toBe('Post-meal poop break (~20m after food)');
+    expect(at(during.nextPoopExpectedAt!)).toBe('2026-08-14 07:50');
+    // The "Without meal" line: the first poop of the day
+    expect(at(during.standardPoopExpectedAt!)).toBe('2026-08-14 07:10');
+    const after = calculatePredictions(logs, puppy, new Date('2026-08-14T08:36:00+02:00'), 'Europe/Paris');
+    expect(after.poopReason).toBe('First poop of the day (~07:10)');
+    expect(after.poopUrgency).toBe('overdue');
+  });
+
+  it('the post-meal poop card\'s "Without meal" time is the card without the meal', () => {
+    const day = (date: string) => [
+      act('pee', `${date}T07:00:00+02:00`), act('poop', `${date}T07:10:00+02:00`),
+      act('pee', `${date}T13:00:00+02:00`), act('poop', `${date}T13:00:00+02:00`), act('pee', `${date}T21:30:00+02:00`),
+    ];
+    const logs = ['2026-08-10', '2026-08-11', '2026-08-12', '2026-08-13', '2026-08-14'].flatMap(day).filter((log) => log.timestamp < '2026-08-14T14');
+    const now = new Date('2026-08-14T18:05:00+02:00');
+    const withoutMeal = calculatePredictions(newestFirst(logs), puppy, now, 'Europe/Paris');
+    expect(withoutMeal.poopReason).toBe('Morning outing (~07:10)');
+    const withMeal = calculatePredictions(newestFirst([...logs, act('food', '2026-08-14T18:00:00+02:00')]), puppy, now, 'Europe/Paris');
+    expect(withMeal.poopMode).toBe('post_meal_override');
+    expect(withMeal.standardPoopExpectedAt).toEqual(withoutMeal.nextPoopExpectedAt);
+  });
+
+  it('a poop within 30 min before the meal: no post-meal poop reminder', () => {
+    const logs = newestFirst([act('pee', '2026-08-14T07:00:00+02:00'), act('poop', '2026-08-14T11:40:00+02:00'), act('food', '2026-08-14T12:00:00+02:00')]);
+    const pred = calculatePredictions(logs, puppy, new Date('2026-08-14T12:10:00+02:00'), 'Europe/Paris');
+    expect(pred.poopMode).toBe('daytime_baseline');
+    expect(pred.poopReason).toBe('Standard digestive interval (~6h)');
+    expect(at(pred.nextPoopExpectedAt!)).toBe('2026-08-14 17:40');
+  });
+
+  it('a learned poop interval past due is red', () => {
+    const poops = newestFirst(['2026-08-12', '2026-08-13', '2026-08-14'].flatMap((day) => ['08:00', '12:00', '16:00'].map((time) => act('poop', `${day}T${time}:00+02:00`))).filter((log) => log.timestamp < '2026-08-14T13'));
+    const pred = calculatePredictions(poops, PISTACHE, new Date('2026-08-14T16:30:00+02:00'), 'Europe/Paris');
+    expect(pred.poopReason).toBe('Learned average: ~4h digestive interval');
+    expect(at(pred.nextPoopExpectedAt!)).toBe('2026-08-14 16:00');
+    expect(pred.poopUrgency).toBe('overdue');
+  });
+
+  it('a pee logged within 5 min of the meal does not hide the post-meal pee 20 min later', () => {
+    const meals = ['2026-08-10', '2026-08-11', '2026-08-12'].flatMap((day) => ['08:00', '13:00', '19:00'].map((clockTime) => Date.parse(`${day}T${clockTime}:00+02:00`)));
+    const logs = meals.flatMap((mealTime) => [
+      act('food', new Date(mealTime).toISOString(), { quantityGrams: 60 }),
+      act('pee', new Date(mealTime + 2 * 60_000).toISOString()),
+      act('pee', new Date(mealTime + 20 * 60_000).toISOString()),
+    ]);
+    const learned = calculateLearnedPostMealDelayMinutes(logs, 'pee', 20, 10);
+    expect(learned).toMatchObject({ delayMins: 20, sampleCount: 9, postMealRatio: 1 });
+    expect(shouldApplyPostMealOverride(4, learned)).toBe(true);
+  });
+});

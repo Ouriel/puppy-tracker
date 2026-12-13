@@ -128,9 +128,13 @@ function brokenInvariants({ timeZone, now, profile, activities }: Case): string[
   if (serialize(calculatePredictions(activities, profile, now, timeZone)) !== serialize(result)) broken.push('not deterministic');
   const schedule = result.sleepSchedule!;
   const isNightNow = isNightHour(getLocalDecimalHour(now, timeZone), schedule.wakeupHour, schedule.bedtimeHour);
+  // The cards read the last 14 days only: an older log gives no time (the card says no log yet)
+  const windowStart = now.getTime() - 14 * 24 * 60 * MINUTE;
   const lastLogOf = (type: ActivityType) => Math.max(
     -Infinity,
-    ...activities.filter((activity) => activity.type === type && Date.parse(activity.timestamp) <= now.getTime() + MINUTE).map((activity) => Date.parse(activity.timestamp))
+    ...activities
+      .filter((activity) => activity.type === type && Date.parse(activity.timestamp) <= now.getTime() + MINUTE && Date.parse(activity.timestamp) >= windowStart)
+      .map((activity) => Date.parse(activity.timestamp))
   );
   const cards = [
     { card: 'pee' as const, next: result.nextPeeExpectedAt, urgency: result.peeUrgency, mode: result.peeMode as string },

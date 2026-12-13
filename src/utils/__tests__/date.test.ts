@@ -155,3 +155,17 @@ describe('formatShortDate: health dates (backlog item 3)', () => {
     }
   });
 });
+
+describe('the 04:00 day and wall times on DST nights (Europe/Paris)', () => {
+  it('formatLogicalDate cuts the day at 04:00 on the wall clock, also on DST nights', () => {
+    expect(formatLogicalDate(new Date('2026-10-25T03:30:00+01:00'), 'Europe/Paris')).toBe('2026-10-24');
+    expect(formatLogicalDate(new Date('2026-03-29T04:30:00+02:00'), 'Europe/Paris')).toBe('2026-03-29');
+    expect(isSameLogicalDate('2027-03-28T04:30:00+02:00', '2027-03-28T10:00:00+02:00', 'Europe/Paris')).toBe(true);
+    expect(isSameLogicalDate('2026-10-25T03:30:00+01:00', '2026-10-24T22:00:00+02:00', 'Europe/Paris')).toBe(true);
+  });
+
+  it('getOccurrenceOfClockTimeInTimezone gives 01:30 on both DST days', () => {
+    expect(getOccurrenceOfClockTimeInTimezone(new Date('2026-03-29T12:00:00+02:00'), 1.5, 'Europe/Paris').toISOString()).toBe('2026-03-29T00:30:00.000Z');
+    expect(getOccurrenceOfClockTimeInTimezone(new Date('2026-10-25T12:00:00+01:00'), 1.5, 'Europe/Paris').toISOString()).toBe('2026-10-24T23:30:00.000Z');
+  });
+});
