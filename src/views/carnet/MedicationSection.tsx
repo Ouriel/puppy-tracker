@@ -55,10 +55,10 @@ export const MedicationSection: React.FC<MedicationSectionProps> = ({
     <Card className="bg-slate-900 border border-slate-800 text-slate-100 shadow-xl">
       <Card.Content className="p-4 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-sm sm:text-base font-bold text-slate-100 flex items-center gap-2 min-w-0">
+          <h2 className="text-sm sm:text-base font-bold text-slate-100 flex items-center gap-2 min-w-0">
             <PillBottle className="w-4 h-4 sm:w-5 sm:h-5 text-teal-400 shrink-0" />
             <span className="break-words">{t.health.medicationHistory} ({medicationLogs.length})</span>
-          </h3>
+          </h2>
           {onOpenQuickLogModal && (
             <Button
               variant="primary"

@@ -134,6 +134,14 @@ export const PredictorWidget: React.FC<PredictorWidgetProps> = React.memo(({
     </>
   );
 
+  // '±45m' reads as '45 metres' to a screen reader: it hears 'give or take 45 minutes'
+  const renderMargin = (minutes: number) => (
+    <span className="text-xs font-bold text-slate-300 bg-slate-950 border border-slate-700/80 px-2 py-0.5 rounded-lg shrink-0 shadow-sm">
+      <span aria-hidden="true">±{formatDuration(minutes, lang)}</span>
+      <span className="sr-only">{t.dashboard.margin.replace('{time}', formatSpokenDuration(minutes))}</span>
+    </span>
+  );
+
   const formatCountdown = (dateObj: Date | null) => {
     if (!dateObj) return '—';
     const diffMins = Math.round((dateObj.getTime() - now.getTime()) / 60000);
@@ -185,9 +193,11 @@ export const PredictorWidget: React.FC<PredictorWidgetProps> = React.memo(({
     hasExplanation ? { flex: 'hidden md:flex', block: 'hidden md:block' }[display] : display;
   // "2 today · 10m ago"; no "ago" before the first log
   const joinSummary = (first: string, minutesAgo: number | null) => (minutesAgo === null ? first : `${first} · ${formatAgo(minutesAgo)}`);
+  // '3/2' reads as a fraction: more meals than the target say '3 meals, goal 2'
+  const overGoalText = todayMealsCount > targetMeals ? t.dashboard.mealsOverGoal.replace('{count}', String(todayMealsCount)).replace('{goal}', String(targetMeals)) : null;
   const rationText = dailyGoal > 0
-    ? `${formatGrams(todayFoodLoggedGrams, lang)} / ${formatGrams(dailyGoal, lang)} (${todayMealsCount}/${targetMeals})`
-    : `${todayMealsCount}/${targetMeals} ${targetMeals === 1 ? t.puppies.meal : t.puppies.meals}`;
+    ? `${formatGrams(todayFoodLoggedGrams, lang)} / ${formatGrams(dailyGoal, lang)} (${overGoalText ?? `${todayMealsCount}/${targetMeals}`})`
+    : overGoalText ?? `${todayMealsCount}/${targetMeals} ${targetMeals === 1 ? t.puppies.meal : t.puppies.meals}`;
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
@@ -198,7 +208,7 @@ export const PredictorWidget: React.FC<PredictorWidgetProps> = React.memo(({
         <Card.Content className="p-4 flex flex-col justify-between h-full space-y-3">
           <div className="space-y-3">
             {/* Top Title & Urgency Badge Header Row */}
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <div className="p-1.5 bg-sky-500/20 text-sky-400 rounded-lg shrink-0 border border-sky-500/30">
                   <Droplet className="w-4 h-4" />
@@ -222,9 +232,7 @@ export const PredictorWidget: React.FC<PredictorWidgetProps> = React.memo(({
                       ({formatLocalTime(new Date(predictions.nextPeeExpectedAt))})
                     </span>
                   )}
-                  <span className="text-xs font-bold text-slate-300 bg-slate-950 border border-slate-700/80 px-2 py-0.5 rounded-lg shrink-0 shadow-sm">
-                    ±{formatDuration(predictions.peeDeltaMins || 20, lang)}
-                  </span>
+                  {renderMargin(predictions.peeDeltaMins || 20)}
                 </div>
                 {predictions.peeMode === 'post_meal_override' && predictions.standardPeeExpectedAt && (
                   <div className="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-950/80 border border-sky-700/60 text-xs font-semibold text-sky-300">
@@ -269,24 +277,25 @@ export const PredictorWidget: React.FC<PredictorWidgetProps> = React.memo(({
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 w-full pt-1">
+          {/* Side by side, or one above the other once a 6 rem button no longer fits twice (large text) */}
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-2.5 w-full pt-1">
             <button
               type="button"
               onClick={() => onQuickAction('pee', 'outside')}
               aria-label={t.potty.peedOutside}
-              className="w-full h-11 flex items-center justify-center gap-1.5 bg-emerald-700 hover:bg-emerald-600 active:scale-[0.98] text-white font-extrabold text-xs rounded-xl shadow transition-all px-2 cursor-pointer"
+              className="w-full min-h-11 py-2 flex items-center justify-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 active:scale-[0.98] text-white font-extrabold text-xs rounded-xl shadow transition-all px-2 cursor-pointer"
             >
               <TreePine className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">{t.potty.outside}</span>
+              <span className="text-center leading-tight">{t.potty.outside}</span>
             </button>
             <button
               type="button"
               onClick={() => onQuickAction('pee', 'indoor_accident')}
               aria-label={t.potty.peeAccident}
-              className="w-full h-11 flex items-center justify-center gap-1.5 bg-red-950/70 border border-red-700/70 text-red-300 hover:bg-red-900/80 active:scale-[0.98] font-bold text-xs rounded-xl transition-all px-2 cursor-pointer"
+              className="w-full min-h-11 py-2 flex items-center justify-center gap-1.5 bg-red-950/70 border border-red-700/70 text-red-300 hover:bg-red-900/80 active:scale-[0.98] font-bold text-xs rounded-xl transition-all px-2 cursor-pointer"
             >
               <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">{t.potty.accidentShort}</span>
+              <span className="text-center leading-tight">{t.potty.accidentShort}</span>
             </button>
           </div>
         </Card.Content>
@@ -299,7 +308,7 @@ export const PredictorWidget: React.FC<PredictorWidgetProps> = React.memo(({
         <Card.Content className="p-4 flex flex-col justify-between h-full space-y-3">
           <div className="space-y-3">
             {/* Top Title & Urgency Badge Header Row */}
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <div className="p-1.5 bg-amber-600/20 text-amber-400 rounded-lg shrink-0 border border-amber-500/30">
                   <PoopIcon className="w-4 h-4" />
@@ -323,9 +332,7 @@ export const PredictorWidget: React.FC<PredictorWidgetProps> = React.memo(({
                       ({formatLocalTime(new Date(predictions.nextPoopExpectedAt))})
                     </span>
                   )}
-                  <span className="text-xs font-bold text-slate-300 bg-slate-950 border border-slate-700/80 px-2 py-0.5 rounded-lg shrink-0 shadow-sm">
-                    ±{formatDuration(predictions.poopDeltaMins || 25, lang)}
-                  </span>
+                  {renderMargin(predictions.poopDeltaMins || 25)}
                 </div>
                 {predictions.poopMode === 'post_meal_override' && predictions.standardPoopExpectedAt && (
                   <div className="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-950/80 border border-amber-700/60 text-xs font-semibold text-amber-300">
@@ -369,24 +376,25 @@ export const PredictorWidget: React.FC<PredictorWidgetProps> = React.memo(({
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 w-full pt-1">
+          {/* Side by side, or one above the other once a 6 rem button no longer fits twice (large text) */}
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-2.5 w-full pt-1">
             <button
               type="button"
               onClick={() => onQuickAction('poop', 'outside')}
               aria-label={t.potty.poopedOutside}
-              className="w-full h-11 flex items-center justify-center gap-1.5 bg-emerald-700 hover:bg-emerald-600 active:scale-[0.98] text-white font-extrabold text-xs rounded-xl shadow transition-all px-2 cursor-pointer"
+              className="w-full min-h-11 py-2 flex items-center justify-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 active:scale-[0.98] text-white font-extrabold text-xs rounded-xl shadow transition-all px-2 cursor-pointer"
             >
               <TreePine className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">{t.potty.outside}</span>
+              <span className="text-center leading-tight">{t.potty.outside}</span>
             </button>
             <button
               type="button"
               onClick={() => onQuickAction('poop', 'indoor_accident')}
               aria-label={t.potty.poopAccident}
-              className="w-full h-11 flex items-center justify-center gap-1.5 bg-red-950/70 border border-red-700/70 text-red-300 hover:bg-red-900/80 active:scale-[0.98] font-bold text-xs rounded-xl transition-all px-2 cursor-pointer"
+              className="w-full min-h-11 py-2 flex items-center justify-center gap-1.5 bg-red-950/70 border border-red-700/70 text-red-300 hover:bg-red-900/80 active:scale-[0.98] font-bold text-xs rounded-xl transition-all px-2 cursor-pointer"
             >
               <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">{t.potty.accidentShort}</span>
+              <span className="text-center leading-tight">{t.potty.accidentShort}</span>
             </button>
           </div>
         </Card.Content>
@@ -399,7 +407,7 @@ export const PredictorWidget: React.FC<PredictorWidgetProps> = React.memo(({
         <Card.Content className="p-4 flex flex-col justify-between h-full space-y-3">
           <div className="space-y-3">
             {/* Top Title & Urgency Badge Header Row */}
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <div className="p-1.5 bg-purple-500/20 text-purple-400 rounded-lg shrink-0 border border-purple-500/30">
                   <Utensils className="w-4 h-4" />
@@ -427,9 +435,7 @@ export const PredictorWidget: React.FC<PredictorWidgetProps> = React.memo(({
                       ({formatLocalTime(new Date(predictions.nextFoodExpectedAt))})
                     </span>
                   )}
-                  <span className="text-xs font-bold text-slate-300 bg-slate-950 border border-slate-700/80 px-2 py-0.5 rounded-lg shrink-0 shadow-sm">
-                    ±{formatDuration(predictions.foodDeltaMins || 30, lang)}
-                  </span>
+                  {renderMargin(predictions.foodDeltaMins || 30)}
                 </div>
               </div>
             )}
@@ -467,10 +473,10 @@ export const PredictorWidget: React.FC<PredictorWidgetProps> = React.memo(({
             <button
               type="button"
               onClick={() => onOpenQuickLogModal('food')}
-              className="w-full h-11 flex items-center justify-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs rounded-xl shadow transition-colors px-3"
+              className="w-full min-h-11 py-2 flex items-center justify-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs rounded-xl shadow transition-colors px-3"
             >
               <Utensils className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">
+              <span className="text-center leading-tight">
                 {nextMealPortionGrams === undefined ? t.dashboard.feedMealNow : `${t.dashboard.feedMealNow} (${formatGrams(nextMealPortionGrams, lang)})`}
               </span>
             </button>

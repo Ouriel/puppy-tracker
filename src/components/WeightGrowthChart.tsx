@@ -182,10 +182,10 @@ export const WeightGrowthChart: React.FC<WeightGrowthChartProps> = ({
     <Card className="bg-slate-900 border border-slate-800 text-slate-100 shadow-xl">
       <Card.Content className="p-4 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-sm sm:text-base font-bold text-slate-100 flex items-center gap-2">
+          <h2 className="text-sm sm:text-base font-bold text-slate-100 flex items-center gap-2">
             <Scale className="w-4 h-4 sm:w-5 sm:h-5 text-pink-400" />
             <span>{t.weightChart.title} ({entries.length})</span>
-          </h3>
+          </h2>
           <Button
             variant="primary"
             size="sm"
@@ -354,7 +354,7 @@ export const WeightGrowthChart: React.FC<WeightGrowthChartProps> = ({
 
         {entries.length > 0 && (
           <div className="space-y-2">
-            <h4 id={`${listId}-title`} className="text-xs font-bold text-slate-400">{t.weightChart.recentHistory}</h4>
+            <h3 id={`${listId}-title`} className="text-xs font-bold text-slate-400">{t.weightChart.recentHistory}</h3>
             <table id={listId} aria-labelledby={`${listId}-title`} className="w-full border-collapse text-sm tabular-nums">
               <thead>
                 <tr className="text-left text-[11px] text-slate-400">

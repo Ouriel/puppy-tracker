@@ -63,28 +63,33 @@ export function isValidWeightKg(kg: number): boolean {
   return kg >= 0.3 && kg <= 100;
 }
 
-/** The first field that blocks the save, or null when the form can be saved. `now`: when Save is pressed. */
-export function validateQuickLogForm(form: QuickLogForm, now: Date = new Date()): QuickLogFormError | null {
+/** Every field that blocks the save, in the form's order; empty when the form can be saved. `now`: when Save is pressed. */
+export function getQuickLogFormErrors(form: QuickLogForm, now: Date = new Date()): QuickLogFormError[] {
+  const errors: QuickLogFormError[] = [];
   const isGramsBoxEmptyAllowed = form.dailyFoodGramGoal === 0 && !form.quantityGrams.trim();
   if (form.type === 'food' && !isGramsBoxEmptyAllowed) {
     const grams = parseDecimalInput(form.quantityGrams);
-    if (!Number.isFinite(grams) || grams <= 0) return { field: 'quantityGrams', messageKey: 'gramsRequired' };
+    if (!Number.isFinite(grams) || grams <= 0) errors.push({ field: 'quantityGrams', messageKey: 'gramsRequired' });
   }
   if (form.type === 'weight') {
     const kg = parseDecimalInput(form.weightKg);
-    if (!isValidWeightKg(kg)) return { field: 'weightKg', messageKey: 'weightInvalid' };
+    if (!isValidWeightKg(kg)) errors.push({ field: 'weightKg', messageKey: 'weightInvalid' });
   }
   if (form.type === 'medication' && !form.medicationName.trim()) {
-    return { field: 'medicationName', messageKey: 'medicationRequired' };
+    errors.push({ field: 'medicationName', messageKey: 'medicationRequired' });
   }
   const time = new Date(form.localTimestamp).getTime();
   if (!form.localTimestamp || Number.isNaN(time)) {
-    return { field: 'timestamp', messageKey: 'dateTimeRequired' };
+    errors.push({ field: 'timestamp', messageKey: 'dateTimeRequired' });
+  } else if (time > now.getTime() + MAX_FUTURE_LOG_MS) {
+    errors.push({ field: 'timestamp', messageKey: 'dateTimeInFuture' });
   }
-  if (time > now.getTime() + MAX_FUTURE_LOG_MS) {
-    return { field: 'timestamp', messageKey: 'dateTimeInFuture' };
-  }
-  return null;
+  return errors;
+}
+
+/** The first field that blocks the save, or null when the form can be saved. `now`: when Save is pressed. */
+export function validateQuickLogForm(form: QuickLogForm, now: Date = new Date()): QuickLogFormError | null {
+  return getQuickLogFormErrors(form, now)[0] ?? null;
 }
 
 /** Activity built by the QuickLogModal form, for a new log and for an edit. */

@@ -22,7 +22,8 @@ export const AppToastProvider = () => {
               {description ? <Toast.Description>{description}</Toast.Description> : null}
             </Toast.Content>
             {action}
-            <Toast.CloseButton aria-label={t.potty.close} />
+            {/* A larger hit area out past the toast corner only, so it never covers the action button (HeroUI shows the button on hover, not on touch) */}
+            <Toast.CloseButton aria-label={t.potty.close} className="after:absolute after:-top-3 after:-right-3 after:left-0 after:bottom-0" />
           </Toast>
         );
       }}

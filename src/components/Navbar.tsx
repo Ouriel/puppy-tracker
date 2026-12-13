@@ -32,10 +32,11 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
   const activeAge = activePuppy ? ageLabel(activePuppy) : '';
   return (
-    <header className="relative z-30 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 text-slate-100 shadow-xl w-full">
-      <div className="max-w-6xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-1.5 sm:gap-3">
+    <header className="relative z-30 pt-[env(safe-area-inset-top)] bg-slate-900/95 backdrop-blur-md border-b border-slate-800 text-slate-100 shadow-xl w-full">
+      {/* With large text the buttons go to a second row rather than squeeze the dog picker to its arrow (basis-24: room for a name) */}
+      <div className="max-w-6xl mx-auto px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-1.5 sm:gap-3">
         {/* Brand Logo & Clean Dog Selector */}
-        <div className="flex items-center gap-1.5 sm:gap-3 flex-1 min-w-0">
+        <div className="flex items-center gap-1.5 sm:gap-3 flex-1 basis-24 min-w-0">
           {/* No logo on phones: its room goes to the dog's name, still readable with large text at 320 px */}
           <div className="hidden sm:flex items-center gap-2 shrink-0">
             <img
@@ -53,7 +54,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Simple Active Dog Dropdown */}
           {puppies.length > 0 && activePuppy && (
-            <div className="flex-1 min-w-0 max-w-48">
+            <div className="flex-1 min-w-24 max-w-48">
               <Select
                 value={activePuppy.id}
                 onChange={(value) => onSelectPuppy(value as string)}
@@ -75,8 +76,9 @@ export const Navbar: React.FC<NavbarProps> = ({
                       const displayName = age ? `${puppy.name} (${age})` : puppy.name;
 
                       return (
-                        <ListBoxItem key={puppy.id} id={puppy.id} textValue={displayName}>
+                        <ListBoxItem key={puppy.id} id={puppy.id} textValue={displayName} className="min-h-11">
                           {displayName}
+                          <ListBoxItem.Indicator />
                         </ListBoxItem>
                       );
                     })}
@@ -88,18 +90,18 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
 
         {/* Right Controls: Language Selector, Settings Gear ⚙️, Quick Log Button */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 ml-auto">
           {/* Language Switcher Button (Globe + Flag) */}
           <button
             type="button"
             onClick={() => changeLanguage(lang === 'en' ? 'fr' : 'en')}
-            aria-label={t.nav.changeLanguage}
+            aria-label={`${lang === 'en' ? 'EN' : 'FR'} – ${t.nav.changeLanguage}`}
             className="h-11 min-h-[44px] min-w-11 px-2.5 sm:px-3 flex items-center justify-center gap-1.5 rounded-xl bg-slate-950/80 border border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800 transition-colors shrink-0 text-xs font-bold"
           >
             {/* Below sm only "FR" / "EN", so the "+" button always fits */}
             <Globe className="w-4 h-4 text-indigo-400 shrink-0 hidden sm:block" />
             <span>
-              <span className="hidden sm:inline">{lang === 'en' ? '🇬🇧 ' : '🇫🇷 '}</span>
+              <span aria-hidden="true" className="hidden sm:inline">{lang === 'en' ? '🇬🇧 ' : '🇫🇷 '}</span>
               {lang === 'en' ? 'EN' : 'FR'}
             </span>
           </button>

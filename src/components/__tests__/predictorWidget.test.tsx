@@ -29,7 +29,7 @@ const now = new Date('2026-09-15T12:00:00+02:00');
  * The cards for `activities` in the order the app holds them (not sorted); `override` replaces parts of the engine's answer.
  * `at`: the time on the phone (default noon); `isHistoryUnknown`: the dog's logs are not here.
  */
-async function renderCards(activities: Activity[], override: Partial<PredictionResult> = {}, { at = now, isHistoryUnknown = false } = {}) {
+async function renderCards(activities: Activity[], override: Partial<PredictionResult> = {}, { at = now, isHistoryUnknown = false, todayMealsCount = 0 } = {}) {
   const container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -40,7 +40,7 @@ async function renderCards(activities: Activity[], override: Partial<PredictionR
         profile={PISTACHE}
         activities={activities}
         todayFoodLoggedGrams={0}
-        todayMealsCount={0}
+        todayMealsCount={todayMealsCount}
         nextMealPortionGrams={80}
         onQuickAction={vi.fn()}
         onOpenQuickLogModal={vi.fn()}
@@ -136,6 +136,7 @@ describe('vet lines on the stool alerts', () => {
       "Laisse de l'eau à disposition. Appelle le vétérinaire si cela dure plus de 24\u00a0h, ou tout de suite en cas de sang, de vomissements, de fatigue, s'il ne mange ou ne boit plus, ou si le chiot n'a pas tous ses vaccins."
     );
     await act(async () => root?.unmount());
+    root = null;
     const hardStool = await renderCards(poopAt11('hard'));
     expect(hardStool.textContent).toContain(
       "Laisse de l'eau à disposition. Appelle le vétérinaire en l'absence de selles pendant 48\u00a0h, ou en cas d'efforts ou de vomissements."
@@ -163,6 +164,36 @@ describe('durations, "ago" and grams in the app language', () => {
     localStorage.setItem('puppace_lang_v1', 'fr');
     const container = await renderCards([log('pee', '2026-09-15T12:00:00+02:00')]);
     expect(container.textContent).toContain(`${fr.dashboard.lastPee}à l'instant`);
+  });
+
+  // UX review 2026-12-13: a screen reader read "±45m" as "plus-minus 45 metres"
+  it('the ± margin is heard as "give or take 45 minutes" / "à 1 heure 30 minutes près"; the short "±45m" is for the eye only', async () => {
+    // Intl puts a no-break space between a number and its unit
+    const margins = (container: HTMLElement) =>
+      [...container.querySelectorAll('[aria-hidden="true"]')].filter((element) => element.textContent!.startsWith('±')).map((element) => element.nextElementSibling!.textContent!.replace(/\s/g, ' '));
+    const english = await renderCards([recentPee], { peeDeltaMins: 45 });
+    expect(margins(english)[0]).toBe('give or take 45 minutes');
+    await act(async () => root?.unmount());
+    root = null;
+    localStorage.setItem('puppace_lang_v1', 'fr');
+    const french = await renderCards([recentPee], { peeDeltaMins: 90 });
+    expect(margins(french)[0]).toBe('à 1 heure 30 minutes près');
+  });
+
+  // UX review 2026-12-13: "(3/2)" read as a fraction once the meals passed the day's target
+  it('more meals than the target read "4 meals, goal 3", never "4/3"; up to the target, "2/3"', async () => {
+    const over = await renderCards([recentPee], {}, { todayMealsCount: 4 });
+    expect(over.textContent).toContain('0\u00a0g / 240\u00a0g (4 meals, goal 3)');
+    expect(over.textContent).not.toContain('4/3');
+    await act(async () => root?.unmount());
+    root = null;
+    localStorage.setItem('puppace_lang_v1', 'fr');
+    const french = await renderCards([recentPee], {}, { todayMealsCount: 4 });
+    expect(french.textContent).toContain('(4 repas, objectif 3)');
+    await act(async () => root?.unmount());
+    root = null;
+    const under = await renderCards([recentPee], {}, { todayMealsCount: 2 });
+    expect(under.textContent).toContain('(2/3)');
   });
 
   it('English: "10m ago", and clock times in 24 h ("13:30"), like the feed', async () => {
@@ -210,6 +241,7 @@ describe('how loud a card is', () => {
     const container = await renderCards(recentLogs, { peeUrgency: urgency, poopUrgency: urgency, foodUrgency: urgency });
     const classes = [...container.querySelectorAll('.card')].map((card) => card.className.split(/\s+/).filter((name) => /^(border|bg)-/.test(name)).sort().join(' '));
     await act(async () => root?.unmount());
+    root = null;
     return classes;
   };
 
@@ -277,6 +309,7 @@ describe('a dog with nothing logged yet', () => {
     expect(cards(afternoon)[2].textContent).toContain('Next: first meal');
     expect(cards(afternoon)[2].textContent).not.toMatch(/breakfast|Overdue|Due Soon/);
     await act(async () => root?.unmount());
+    root = null;
 
     const evening = await renderCards([log('pee', '2026-09-15T21:30:00+02:00')], {}, { at: new Date('2026-09-15T21:30:00+02:00') });
     expect(cards(evening)[2].textContent).toContain('Next: first meal');
@@ -360,11 +393,13 @@ describe('a last log 2 days old or more', () => {
     expect(container.textContent).not.toMatch(/il y a \d{3}/);
 
     await act(async () => root?.unmount());
+    root = null;
     localStorage.setItem('puppace_lang_v1', 'en');
     container = await renderCards([nineDaysAgo]);
     expect(container.textContent).toContain('9 days ago');
 
     await act(async () => root?.unmount());
+    root = null;
     container = await renderCards([log('poop', '2026-09-13T13:00:00+02:00')]);
     expect(container.textContent).toContain('47h ago');
   });

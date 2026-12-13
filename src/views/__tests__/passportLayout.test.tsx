@@ -67,7 +67,7 @@ const renderPassport = (props: Partial<ComponentProps<typeof CarnetDeSanteView>>
       currentUser="Owner" onAddActivity={vi.fn()} onUpdateActivity={vi.fn()} onOpenQuickLogModal={vi.fn()} onDeleteActivity={vi.fn()} {...props} />
   );
 
-const heading = (text: string) => [...document.querySelectorAll('h2, h3')].find((element) => element.textContent!.startsWith(text));
+const heading = (text: string) => [...document.querySelectorAll('h1, h2, h3')].find((element) => element.textContent!.startsWith(text));
 /** The "À faire" block: one text per line (name, date, status). */
 const dueLines = () => [...heading('À faire')!.closest('section')!.querySelectorAll('li')].map((line) => line.textContent);
 const isBefore = (first: Element, second: Element) => Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);

@@ -32,7 +32,8 @@
 @import "@heroui/styles/utilities";
 @import "@heroui/styles/variants";
 
-/* HeroUI's dark theme (index.html sets class="dark") mapped to the app's Tailwind slate and indigo: one primary, one danger */
+/* HeroUI's dark theme (index.html sets class="dark") mapped to the app's Tailwind slate and indigo: one primary, one danger.
+   Secondary buttons and soft chips write in indigo-300: HeroUI's own mix read 4.05 to 1 on a secondary button. */
 .dark {
   --background: var(--color-slate-950); --foreground: var(--color-slate-100);
   --surface: var(--color-slate-900); --overlay: var(--color-slate-900);
@@ -41,6 +42,7 @@
   --field-border: var(--color-slate-800); --field-border-width: 1px;
   --muted: var(--color-slate-400); --border: var(--color-slate-800); --separator: var(--color-slate-800);
   --accent: var(--color-indigo-600); --accent-foreground: #fff; --focus: var(--color-indigo-500);
+  --accent-soft-foreground: var(--color-indigo-300);
   --danger: var(--color-red-600); --danger-foreground: #fff;
 }
 
@@ -63,6 +65,9 @@ iframe[src*="accounts.google.com"] { color-scheme: light; }
   .button { @apply rounded-xl; }
   .chip { @apply rounded-lg; }
   .input { @apply w-full; }
+  /* index.html draws the page under the iPhone status bar (viewport-fit=cover, black-translucent): a modal starts below it */
+  .modal__container { padding-top: max(1rem, env(safe-area-inset-top)); }
+  @media (width >= 40rem) { .modal__container { padding-top: max(2.5rem, env(safe-area-inset-top)); } }
 }
 
 /* While the status line stuck to the bottom of the screen shows (App.tsx, one row of about 3.5 rem on a phone): the toasts sit

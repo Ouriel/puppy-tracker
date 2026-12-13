@@ -12,16 +12,18 @@ interface HealthDueListProps {
   dogName: string;
   state?: HealthRecordsLoadState; // skeleton rows while loading, one line once no load worked: never "nothing due" for unknown records
   onDone?: (record: HealthRecord) => void; // a line's "Done": its add form, with that vaccine or product and today's date
+  headingLevel?: 2 | 3; // 2 on the passport, under its h1; 3 (default) in the dashboard card, under its h2
 }
 
 /** "À faire": every open next date, overdue first. The passport and the dashboard card both show it, so they never disagree. */
-export const HealthDueList: React.FC<HealthDueListProps> = ({ records, dogName, state = 'loaded', onDone }) => {
+export const HealthDueList: React.FC<HealthDueListProps> = ({ records, dogName, state = 'loaded', onDone, headingLevel = 3 }) => {
   const { t, lang } = useI18n();
+  const Heading = headingLevel === 2 ? 'h2' : 'h3';
   const dueItems = getNextDue(records);
 
   return (
     <section className="space-y-2" aria-busy={state === 'loading' || undefined}>
-      <h3 className="text-sm sm:text-base font-bold text-slate-100">{t.health.toDo}</h3>
+      <Heading className="text-sm sm:text-base font-bold text-slate-100">{t.health.toDo}</Heading>
       {state === 'loading' ? (
         <div className="space-y-2">
           <span className="sr-only">{t.common.loading}</span>

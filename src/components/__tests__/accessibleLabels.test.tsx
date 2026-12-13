@@ -74,7 +74,11 @@ const medication = log('medication', new Date(now.getTime() - 60 * 60 * 1000).to
 describe('screen readers hear the app language (French)', () => {
   it('navbar: dog picker, language and settings buttons', async () => {
     await render(<Navbar puppies={[PISTACHE]} activePuppy={PISTACHE} onSelectPuppy={vi.fn()} onOpenQuickLog={vi.fn()} onOpenSettings={vi.fn()} />, 'fr');
-    expect(ariaLabels()).toEqual(expect.arrayContaining(['Choisir le chien', 'Changer de langue', 'Gestion du foyer']));
+    expect(ariaLabels()).toEqual(expect.arrayContaining(['Choisir le chien', 'FR – Changer de langue', 'Gestion du foyer']));
+    // WCAG 2.5.3: the name a voice user says ("FR") is in the button's accessible name
+    const languageButton = document.querySelector<HTMLButtonElement>('button[aria-label$="Changer de langue"]')!;
+    expect(languageButton.textContent!.trim().endsWith('FR')).toBe(true);
+    expect(languageButton.getAttribute('aria-label')!.startsWith('FR')).toBe(true);
   });
 
   it('dog picker: the name, the age under it in the bar, the same age in the list, in French ("6 mois", never "6m")', async () => {
@@ -314,6 +318,25 @@ describe('row buttons named after their row, 44 px targets (French)', () => {
     expect(tabs.every((tab) => tab.classList.contains('min-h-11'))).toBe(true);
     expect([...document.querySelectorAll('button')].find((element) => element.textContent === 'Retour au tableau de bord')!.classList).toContain('min-h-11');
   });
+
+  // UX review 2026-12-13: once signed in, the privacy policy and the terms were nowhere
+  it.each([['fr', 'Politique de confidentialité', 'Conditions générales d\'utilisation'], ['en', 'Privacy policy', 'Terms of service']] as const)(
+    'settings (%s): an h1, then "%s" and "%s" at the bottom, 44 px, each opening its popup',
+    async (lang, privacyLabel, termsLabel) => {
+      await render(
+        <SettingsView user={{ email: 'sam@example.com', name: 'Sam', role: 'Member' }} puppies={[PISTACHE]} activePuppyId={PISTACHE.id} onSelectPuppy={vi.fn()} onAddPuppy={vi.fn()} onUpdatePuppy={vi.fn()} onDeletePuppy={vi.fn()} deletedPuppies={[]} onRestorePuppy={vi.fn()} caretakers={[]} onAddCaretaker={vi.fn()} onUpdateCaretaker={vi.fn()} onDeleteCaretaker={vi.fn()} onDeleteMyAccount={vi.fn()} />,
+        lang
+      );
+      expect(document.querySelectorAll('h1')).toHaveLength(1);
+      const link = (label: string) => [...document.querySelectorAll('a')].find((element) => element.textContent === label)!;
+      expect(link(privacyLabel).getAttribute('href')).toBe('/privacy');
+      expect(link(termsLabel).getAttribute('href')).toBe('/terms');
+      expect(link(privacyLabel).classList).toContain('min-h-11');
+
+      await act(async () => link(privacyLabel).click());
+      expect(document.querySelector('[role="dialog"]')!.textContent).toContain(privacyLabel);
+    }
+  );
 
   it('sign-in: "À propos" says whether it is open, and the legal links are 44 px', async () => {
     await render(<AuthLockScreen onUnlockWithSSO={vi.fn()} />, 'fr');

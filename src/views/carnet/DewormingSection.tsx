@@ -242,10 +242,10 @@ export const DewormingSection: React.FC<DewormingSectionProps> = ({
     <Card className="bg-slate-900 border border-slate-800 text-slate-100 shadow-xl">
       <Card.Content className="p-4 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-sm sm:text-base font-bold text-slate-100 flex items-center gap-2 min-w-0">
+          <h2 className="text-sm sm:text-base font-bold text-slate-100 flex items-center gap-2 min-w-0">
             <Pill className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400 shrink-0" />
             <span className="break-words">{t.health.deworming} ({dewormingLogs.length})</span>
-          </h3>
+          </h2>
           <Button
             variant="primary"
             size="sm"
@@ -274,7 +274,7 @@ export const DewormingSection: React.FC<DewormingSectionProps> = ({
                     setCustomDewormNextDate(null);
                   }}
                 >
-                  <Select.Trigger className="w-full bg-slate-900 border-slate-700/80 text-slate-100 min-w-0 flex items-center justify-between">
+                  <Select.Trigger className="w-full min-h-11 bg-slate-900 border-slate-700/80 text-slate-100 min-w-0 flex items-center justify-between">
                     <Select.Value className="truncate block text-left" />
                     <Select.Indicator />
                   </Select.Trigger>
@@ -399,7 +399,7 @@ export const DewormingSection: React.FC<DewormingSectionProps> = ({
                     <div className="sm:col-span-2 min-w-0">
                       <label id="deworming-edit-product-label" className={labelClass}>{t.health.productName}</label>
                       <Select aria-labelledby="deworming-edit-product-label" value={editDewormingName} onChange={(value) => setEditDewormingName(value as string)}>
-                        <Select.Trigger ref={editProductTriggerRef} className="w-full bg-slate-900 border-slate-700/80 text-slate-100 min-w-0 flex items-center justify-between">
+                        <Select.Trigger ref={editProductTriggerRef} className="w-full min-h-11 bg-slate-900 border-slate-700/80 text-slate-100 min-w-0 flex items-center justify-between">
                           <Select.Value className="truncate block text-left" />
                           <Select.Indicator />
                         </Select.Trigger>
@@ -548,7 +548,7 @@ export const DewormingSection: React.FC<DewormingSectionProps> = ({
 
                 <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t border-slate-800/60 sm:border-t-0 shrink-0">
                   <div className="text-left sm:text-right">
-                    <div className="text-xs font-bold text-amber-300">{nextDoseLabel(deworming)}{t.common.colon} {deworming.boosterDate ? formatShortDate(deworming.boosterDate, lang) : '—'}</div>
+                    <div className={`text-xs font-bold ${status === 'overdue' ? 'text-rose-300' : status === 'soon' ? 'text-amber-300' : 'text-emerald-300'}`}>{nextDoseLabel(deworming)}{t.common.colon} {deworming.boosterDate ? formatShortDate(deworming.boosterDate, lang) : '—'}</div>
                     {deworming.boosterDate && <StatusBadge status={status} />}
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0 ml-auto">

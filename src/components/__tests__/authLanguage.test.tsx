@@ -27,14 +27,15 @@ describe('sign-in screen language', () => {
     document.body.appendChild(container);
     root = createRoot(container);
     await act(async () => root!.render(<I18nProvider><AuthLockScreen onUnlockWithSSO={vi.fn()} /></I18nProvider>));
-    const languageButton = container.querySelector<HTMLButtonElement>(`button[aria-label="${en.nav.changeLanguage}"]`)!;
+    // WCAG 2.5.3: its accessible name starts with what it shows, so "EN" said aloud reaches it
+    const languageButton = container.querySelector<HTMLButtonElement>(`button[aria-label="EN – ${en.nav.changeLanguage}"]`)!;
     expect(languageButton.textContent).toBe('EN');
     expect(container.textContent).toContain(en.auth.subtitle);
 
     await act(async () => languageButton.click());
 
     expect(container.textContent).toContain(fr.auth.subtitle);
-    expect(container.querySelector(`button[aria-label="${fr.nav.changeLanguage}"]`)!.textContent).toBe('FR');
+    expect(container.querySelector(`button[aria-label="FR – ${fr.nav.changeLanguage}"]`)!.textContent).toBe('FR');
     expect(localStorage.getItem('puppace_lang_v1')).toBe('fr');
   });
 });

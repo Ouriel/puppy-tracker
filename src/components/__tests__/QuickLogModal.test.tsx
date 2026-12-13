@@ -132,6 +132,32 @@ describe('QuickLogModal grams and weight boxes', () => {
     expect(field(`${id}-error`).textContent).toBe(message);
   });
 
+  // UX review 2026-12-13: Save showed one error at a time and left the focus on the Save button
+  it('Save shows every error at once and moves the focus to the first box wrong; correcting one box keeps the other error', async () => {
+    const { onSave } = await renderModal({ initialType: 'weight' });
+    await setValue('quicklog-weight-kg', 'abc');
+    await setValue('quicklog-timestamp', '');
+
+    await submit();
+    expect(onSave).not.toHaveBeenCalled();
+    expect(field('quicklog-weight-kg-error').textContent).toBe('Check the weight (e.g. 10.4)');
+    expect(field('quicklog-timestamp-error').textContent).toBe('Pick a date and time');
+    expect(document.activeElement).toBe(field('quicklog-weight-kg'));
+
+    await setValue('quicklog-weight-kg', '10');
+    expect(field('quicklog-weight-kg-error')).toBeNull();
+    expect(field('quicklog-timestamp-error').textContent).toBe('Pick a date and time');
+  });
+
+  it('every box shows a ring when it has the focus (no bare outline: none)', async () => {
+    await renderModal({ initialType: 'food' });
+    for (const id of ['quicklog-quantity-grams', 'quicklog-timestamp', 'quicklog-notes']) {
+      const classes = field(id).className.split(/\s+/);
+      expect(classes).toEqual(expect.arrayContaining(['focus-visible:ring-2', 'focus-visible:ring-indigo-400']));
+      expect(classes).not.toContain('focus:outline-none');
+    }
+  });
+
   it('never pre-fills 0 g, and focusing the box selects its text', async () => {
     await renderModal({ initialType: 'food', defaultMealPortionGrams: 0 });
     expect(field('quicklog-quantity-grams').value).toBe('');
@@ -276,7 +302,7 @@ describe('QuickLogModal weight box: last weigh-in hint and decimal check (Phase 
   it('the box starts empty with the last weigh-in as a hint, whatever its date; none before a first weigh-in', async () => {
     await renderModal({ initialType: 'weight', lastWeighIn });
     expect(field('quicklog-weight-kg').value).toBe('');
-    expect(weightBoxText()).toContain('Last weigh-in: 10.1\u00a0kg on 09/25'); // formatKg: at most 1 decimal
+    expect(weightBoxText()).toContain('Last weigh-in: 10.1\u00a0kg on Sep 25'); // formatKg: at most 1 decimal
 
     await act(async () => root!.unmount());
     document.body.innerHTML = '';
@@ -299,12 +325,12 @@ describe('QuickLogModal weight box: last weigh-in hint and decimal check (Phase 
     expect(onSave).toHaveBeenCalledTimes(1);
   });
 
-  it('in French: "Dernière pesée : 10,1 kg le 25/09" and "Vérifie la virgule : 1,005 kg ?" (what was typed, as typed)', async () => {
+  it('in French: "Dernière pesée : 10,1 kg le 25 sept." and "Vérifie la virgule : 1,005 kg ?" (what was typed, as typed)', async () => {
     localStorage.setItem('puppace_lang_v1', 'fr');
     await renderModal({ initialType: 'weight', lastWeighIn, profile });
     await typeKeys('quicklog-weight-kg', '1,005');
 
-    expect(weightBoxText()).toContain('Dernière pesée\u00a0: 10,1\u00a0kg le 25/09');
+    expect(weightBoxText()).toContain('Dernière pesée\u00a0: 10,1\u00a0kg le 25 sept.');
     expect(document.querySelector('[role="status"]')!.textContent).toBe('Vérifie la virgule\u00a0: 1,005\u00a0kg\u00a0?');
   });
 

@@ -37,6 +37,8 @@ describe('index.css', () => {
     expect(theme['--accent']).toBe('var(--color-indigo-600)');
     expect(theme['--focus']).toBe('var(--color-indigo-500)');
     expect(theme['--danger']).toBe('var(--color-red-600)');
+    // Secondary buttons' text: HeroUI's own mix read 4.05 to 1 on their slate-800
+    expect(theme['--accent-soft-foreground']).toBe('var(--color-indigo-300)');
     // No hand-copied hex that can drift from Tailwind's palette; white text is the only literal
     const literals = Object.values(theme).filter((value) => value.startsWith('#'));
     expect(literals.every((value) => value === '#fff')).toBe(true);

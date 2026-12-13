@@ -10,8 +10,9 @@ export const StatusBadge: React.FC<{ status: StatusUrgency }> = ({ status }) => 
 
   if (status === 'overdue') {
     return (
-      <Chip color="danger" variant="soft" size="sm" className="font-bold text-rose-300 inline-flex items-center gap-1.5 motion-safe:animate-pulse">
-        <AlertTriangle className="w-3 h-3" />
+      // The sign pulses, not the chip: a pulsing chip dimmed its text to 4:1
+      <Chip color="danger" variant="soft" size="sm" className="font-bold text-rose-300 inline-flex items-center gap-1.5">
+        <AlertTriangle className="w-3 h-3 motion-safe:animate-pulse" />
         <span>{t.potty.overdue}</span>
       </Chip>
     );

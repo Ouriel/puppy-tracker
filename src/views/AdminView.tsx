@@ -318,7 +318,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUserEmail, caretake
                         <Button
                           size="sm"
                           onPress={() => void handleMarkAnswered(privacyRequest.id)}
-                          className="min-h-11 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs"
+                          className="min-h-11 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs"
                         >
                           {t.admin.markAnswered}
                         </Button>
@@ -573,7 +573,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ currentUserEmail, caretake
                   <Button
                     size="sm"
                     onPress={() => void changeAccess(userItem.email, 'ACTIVE')}
-                    className="min-h-11 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs"
+                    className="min-h-11 bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs"
                   >
                     <UserCheck className="w-3.5 h-3.5 mr-1 inline" />
                     {t.admin.restoreAccess}

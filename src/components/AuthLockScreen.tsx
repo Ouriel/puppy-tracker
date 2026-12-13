@@ -117,13 +117,13 @@ export const AuthLockScreen: React.FC<AuthLockScreenProps> = ({
   }, [googleClientId, reason]);
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4 selection:bg-indigo-500 selection:text-white flex-col py-8">
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4 selection:bg-indigo-500 selection:text-white flex-col pt-[max(2rem,env(safe-area-inset-top))] pb-8">
       {/* The Navbar's language button, top right above the card (in the flow, so it never covers it on a short phone) */}
       <div className="w-full max-w-md flex justify-end mb-3">
         <button
           type="button"
           onClick={() => changeLanguage(lang === 'en' ? 'fr' : 'en')}
-          aria-label={t.nav.changeLanguage}
+          aria-label={`${lang === 'en' ? 'EN' : 'FR'} – ${t.nav.changeLanguage}`}
           className="h-11 min-w-11 px-2.5 flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800 transition-colors text-xs font-bold"
         >
           <Globe className="w-4 h-4 text-indigo-400 shrink-0" aria-hidden="true" />
@@ -183,7 +183,7 @@ export const AuthLockScreen: React.FC<AuthLockScreenProps> = ({
               {t.auth[error]}
               {error === 'googleScriptFailed' && (
                 // A reload fetches the script again
-                <Button size="sm" variant="secondary" onPress={() => window.location.reload()} className="mx-auto mt-2 flex">
+                <Button size="sm" variant="secondary" onPress={() => window.location.reload()} className="mx-auto mt-2 flex min-h-11">
                   {t.auth.retry}
                 </Button>
               )}
@@ -193,9 +193,9 @@ export const AuthLockScreen: React.FC<AuthLockScreenProps> = ({
           <div className="space-y-5 relative z-10">
             {/* Google SSO Container */}
             <div>
-              <label className="block text-xs font-semibold text-slate-400 mb-2 text-center">
+              <p className="text-xs font-semibold text-slate-400 mb-2 text-center">
                 {t.auth.signInWithGoogle}
-              </label>
+              </p>
               {isSigningIn && (
                 <div role="status" className="w-full flex items-center justify-center gap-2 min-h-[44px] text-xs text-slate-300">
                   <div className="w-5 h-5 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
@@ -217,7 +217,7 @@ export const AuthLockScreen: React.FC<AuthLockScreenProps> = ({
             variant="tertiary"
             aria-expanded={showAboutDetails}
             onPress={() => setShowAboutDetails(!showAboutDetails)}
-            className="w-full px-4 py-2.5 flex items-center justify-between text-xs font-bold text-slate-400 hover:text-slate-200"
+            className="w-full min-h-11 px-4 py-2.5 flex items-center justify-between text-xs font-bold text-slate-400 hover:text-slate-200"
           >
             <span className="flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-amber-400" />

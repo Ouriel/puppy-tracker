@@ -115,6 +115,8 @@ export function useActivities(
   });
   // Every weight and medication event of the loaded dog, whatever its date: the recent window often holds no weigh-in
   const [allTimeActivities, setAllTimeActivities] = useState<Activity[]>([]);
+  // The dog whose all-time list is here. Never kept on the phone, so cached recent logs say nothing about its weigh-ins.
+  const [weighInsPuppyId, setWeighInsPuppyId] = useState<string | null>(null);
   const [isFetchingMore, setIsFetchingMore] = useState(false);
   const [hasMoreRemote, setHasMoreRemote] = useState(true);
   // Quick logs the server did not take, kept in the list for Retry or Discard
@@ -158,6 +160,7 @@ export function useActivities(
         setAllTimeActivities((previous) => (isStale
           ? mergeOlderActivities(previous, allTimeLogs.filter((activity) => !locallyDeletedIdsRef.current.has(activity.id)))
           : allTimeLogs));
+        setWeighInsPuppyId(puppyId);
       }
       setIsLoading(false);
       setKnownPuppyId(puppyId);
@@ -197,14 +200,18 @@ export function useActivities(
         ...ALL_TIME_TYPES.map((type) => fetchActivities(activePuppy!.id, { type })),
       ]);
       if (!isMounted) return;
-      const allTimeLogs = allTimeResults.some((allTimeResult) => allTimeResult.ok)
+      // Only with the weigh-ins: without them the weight tile would read as a dog never weighed
+      const allTimeLogs = allTimeResults[ALL_TIME_TYPES.indexOf('weight')].ok
         ? allTimeResults.flatMap((allTimeResult) => (allTimeResult.ok ? allTimeResult.data : []))
         : undefined;
       if (result.ok) {
         setActivitiesForPuppy(result.data, activePuppy!.id, mutationVersion, allTimeLogs);
         return;
       }
-      if (allTimeLogs) setAllTimeActivities(allTimeLogs);
+      if (allTimeLogs) {
+        setAllTimeActivities(allTimeLogs);
+        setWeighInsPuppyId(activePuppy!.id);
+      }
       setIsLoading(false);
     }
 
@@ -430,6 +437,7 @@ export function useActivities(
     setActivitiesForPuppy,
     isLoadingActivities: isLoading,
     areActivitiesKnown: !!activePuppy && knownPuppyId === activePuppy.id,
+    areWeighInsKnown: !!activePuppy && weighInsPuppyId === activePuppy.id,
     hasMoreRemoteActivities: hasMoreRemote,
     isFetchingMoreActivities: isFetchingMore,
     loadMoreActivities,
