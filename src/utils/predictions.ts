@@ -833,7 +833,7 @@ export function predictNextPee(
     if (isDeepNight && !preservePreBed) {
       nextExpectedAt = nightTarget;
       reason = nightReason;
-    } else if (lastPeeTime < bedtime.getTime() && standardExpectedAt.getTime() > bedtime.getTime()) {
+    } else if (preservePreBed && lastPeeTime < bedtime.getTime() && standardExpectedAt.getTime() > bedtime.getTime()) {
       // Due after bedtime: the last walk before bed (vets: a last potty break right before sleep), not a time nobody is up
       nextExpectedAt = bedtime;
       reason = `Before bed (~${formatLocalTime(bedtime, tz)})`;
@@ -869,19 +869,37 @@ function lastTwoWeeks(activities: Activity[], now: Date): Activity[] {
   return activities.filter((activity) => parseIsoDate(activity.timestamp).getTime() >= now.getTime() - 14 * 24 * 60 * 60 * 1000);
 }
 
+/** Poop outings among these logs: poops under 90 min after the last counted one are the same walk (as for the interval). */
+function countPoopOutings(activities: Activity[]): number {
+  const times = activities
+    .filter((activity) => activity.type === 'poop')
+    .map((activity) => parseIsoDate(activity.timestamp).getTime())
+    .sort((first, second) => first - second);
+  let count = 0;
+  let lastCounted = -Infinity;
+  for (const time of times) {
+    if (time - lastCounted >= 90 * 60 * 1000) {
+      count++;
+      lastCounted = time;
+    }
+  }
+  return count;
+}
+
 /**
- * Poops on the dog's usual day: the median count over the finished days with any log (a day ends at 04:00), or null
- * under 3 such days. Adults usually poop 1-3 times a day and puppies more (AKC, PetMD), so each dog keeps its own count.
+ * Poops on the dog's usual day: the median count of outings with a poop over the finished days with any log (a day ends
+ * at 04:00), or null under 3 such days. Adults usually poop 1-3 times a day and puppies more (AKC, PetMD), so each dog
+ * keeps its own count.
  */
 function getUsualDailyPoopCount(activities: Activity[], now: Date, timeZone: string): number | null {
   const today = formatLogicalDate(now, timeZone);
-  const countByDay = new Map<string, number>();
+  const logsByDay = new Map<string, Activity[]>();
   for (const activity of lastTwoWeeks(activities, now)) {
     const day = formatLogicalDate(parseIsoDate(activity.timestamp), timeZone);
-    if (day !== today) countByDay.set(day, (countByDay.get(day) ?? 0) + (activity.type === 'poop' ? 1 : 0));
+    if (day !== today) logsByDay.set(day, [...(logsByDay.get(day) ?? []), activity]);
   }
-  if (countByDay.size < 3) return null;
-  const counts = [...countByDay.values()].sort((first, second) => first - second);
+  if (logsByDay.size < 3) return null;
+  const counts = [...logsByDay.values()].map(countPoopOutings).sort((first, second) => first - second);
   return Math.max(1, counts[Math.floor(counts.length / 2)]);
 }
 
@@ -1037,10 +1055,13 @@ export function predictNextPoop(
       const walk = isPoopOnWalks(past, now) ? predictNextPee(past, profile, now, { ...options, timeZone: tz, sleepSchedule }) : null;
       const nextWalk = walk?.nextExpectedAt ?? null;
       const earliestWalkMins = Math.max(90, learnedPoop.lowerQuartileMins - learnedPoop.deltaMins);
+      // Tonight's bedtime: the first after today's 04:00, also for a dog up before its learned wake-up
+      const todayStart = getOccurrenceOfClockTimeInTimezone(new Date(now.getTime() - 4 * 60 * 60 * 1000), 4, tz, 0);
+      const tonightBedtime = getNextOccurrenceOfClockTime(todayStart, sleepSchedule.bedtimeHour, tz);
       const isNextWalkDue = nextWalk !== null
         && nextWalk.getTime() >= lastPoopTime + earliestWalkMins * 60 * 1000
-        && nextWalk.getTime() <= getRelevantBedtime(now, sleepSchedule, tz).getTime() + 60 * 60 * 1000;
-      if ((usualCount !== null && todayPoops.length >= usualCount) || (isDeepNight && !preservePreBed && !isNextWalkDue)) {
+        && nextWalk.getTime() <= tonightBedtime.getTime() + 60 * 60 * 1000;
+      if ((usualCount !== null && countPoopOutings(todayPoops) >= usualCount) || (isDeepNight && !preservePreBed && !isNextWalkDue)) {
         // The day's usual poops are done, or the next is due in the night: the morning outing
         const nextWakeup = getNextOccurrenceOfClockTime(now, sleepSchedule.wakeupHour, tz);
         nextExpectedAt = new Date(nextWakeup.getTime() + offsets.morningPoopOffsetMins * 60 * 1000);

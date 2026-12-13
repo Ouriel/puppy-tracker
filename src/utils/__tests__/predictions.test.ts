@@ -980,6 +980,19 @@ describe('predictions utility — comprehensive test suite', () => {
       expect(pred.poopUrgency).toBe('soon');
     });
 
+    it('follows the walks from an early wake-up too, before the learned 09:30', () => {
+      const early = [act('pee', '2026-08-14T07:00:00+02:00'), act('poop', '2026-08-14T07:05:00+02:00')];
+
+      // Tonight's bedtime is the bound at 07:30 as at 09:31: the card does not jump when the learned wake-up passes
+      for (const time of ['07:30', '09:31']) expect(predictAt(early, time).poopReason).toBe('Next walk (~14:00)');
+    });
+
+    it('counts two poops on the same walk once toward the usual count', () => {
+      const pred = predictAt([...morning, act('poop', '2026-08-14T09:55:00+02:00')], '10:00');
+
+      expect(pred.poopReason).toBe('Next walk (~16:30)');
+    });
+
     it('points at the morning outing once the day\'s usual 2 poops are done', () => {
       const pred = predictAt([...morning, act('pee', '2026-08-14T16:30:00+02:00'), act('poop', '2026-08-14T16:35:00+02:00')], '17:00');
 

@@ -42,6 +42,30 @@ describe('Night Mode, Evening Outings, and Age Transitions Comprehensive Test Su
     expect(pred.standardPeeExpectedAt && at(pred.standardPeeExpectedAt)).toBe('2026-08-30 23:00');
   });
 
+  // 2b. Not 'Before bed' right after the pre-bed walk when the night is shorter than the interval
+  it('keeps the standard time when a long interval ends after the next wake-up (8 h interval, 7.5 h night)', () => {
+    const adult = { ...PISTACHE, birthDate: '2025-10-10' };
+    const days = ['2026-08-10', '2026-08-11', '2026-08-12', '2026-08-13', '2026-08-14'];
+    const pees = days.flatMap((day) => ['06:45', '14:45', '22:45'].map((time) => act('pee', `${day}T${time}:00+02:00`)));
+    const schedule: SleepSchedule = { bedtimeHour: 23, wakeupHour: 6.5, bedtimeStr: '23:00', wakeupStr: '06:30' };
+
+    // 22:45 + 8 h = 06:45, past the 06:30 wake-up: no deep night, no pre-bed outing either
+    const pred = calculatePredictions(newestFirst(pees), adult, new Date('2026-08-14T22:46:00+02:00'), 'Europe/Paris', schedule);
+    expect(pred.peeReason).not.toContain('Before bed');
+    expect(at(pred.nextPeeExpectedAt!)).toBe('2026-08-15 06:45');
+    expect(pred.peeUrgency).toBe('safe');
+
+    // Same with a bedtime past midnight: 00:10 + 7 h = 07:10, after the 07:00 wake-up
+    const wrapped: SleepSchedule = { bedtimeHour: 0.5, wakeupHour: 7, bedtimeStr: '00:30', wakeupStr: '07:00' };
+    const latePees = newestFirst([
+      ...days.slice(0, 4).flatMap((day) => ['07:10', '14:10', '21:10'].map((time) => act('pee', `${day}T${time}:00+02:00`))),
+      act('pee', '2026-08-14T07:10:00+02:00'), act('pee', '2026-08-14T14:10:00+02:00'), act('pee', '2026-08-15T00:10:00+02:00'),
+    ]);
+    const wrappedPred = calculatePredictions(latePees, adult, new Date('2026-08-15T00:12:00+02:00'), 'Europe/Paris', wrapped);
+    expect(wrappedPred.peeReason).not.toContain('Before bed');
+    expect(at(wrappedPred.nextPeeExpectedAt!)).toBe('2026-08-15 07:10');
+  });
+
   // 3. Pre-Bed Pee Logged -> Smooth Morning Rollover
   it('rolls over to morning wakeup once the pre-bedtime pee is logged at 22:30 PM', () => {
     const activities = [
