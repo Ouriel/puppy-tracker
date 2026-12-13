@@ -787,8 +787,11 @@ export function predictNextPee(
   const isNightTime = isNightTimeMode(now, sorted, sleepSchedule, tz);
   const isDeepNight = isDeepNightTime(standardExpectedAt, learnedPee.intervalMins, sleepSchedule, tz, now);
   // The pee pre-bed outing ends at bedtime + half the interval, at most 90 min: half a long interval would keep an overdue card until about bedtime + 4 h.
+  // It lasts until the dog's hold time at least, so the card reaches the time it shows (a 01:02 pee is not dropped at 00:38).
   // A post-meal reminder keeps the uncapped bedtime + half the interval.
-  const preservePreBedWithoutMeal = shouldPreservePreBedPotty(lastPeeTime, learnedPee.intervalMins, Math.min(learnedPee.intervalMins / 2, 90), now, sleepSchedule, tz);
+  const holdAfterBedtimeMins = (standardExpectedAt.getTime() - getRelevantBedtime(now, sleepSchedule, tz).getTime()) / 60000;
+  const preBedWindowMins = Math.max(Math.min(learnedPee.intervalMins / 2, 90), holdAfterBedtimeMins);
+  const preservePreBedWithoutMeal = shouldPreservePreBedPotty(lastPeeTime, learnedPee.intervalMins, preBedWindowMins, now, sleepSchedule, tz);
   const preservePreBed = isPostMealReminder
     ? shouldPreservePreBedPotty(lastPeeTime, learnedPee.intervalMins, learnedPee.intervalMins / 2, now, sleepSchedule, tz)
     : preservePreBedWithoutMeal;
@@ -1058,11 +1061,15 @@ export function predictNextPoop(
     // once its short gaps between poops are over: not before the 25th percentile less the margin, never on the walk it
     // just pooped on (90 min), nor after tonight's last walk. Its median is no clock: Balma's gaps are 7 h or 14 h.
     const walk = isPoopOnWalks(past, now) ? predictNextPee(past, profile, now, { ...options, timeZone: tz, sleepSchedule }) : null;
-    const nextWalk = walk?.nextExpectedAt ?? null;
     const earliestWalkMins = Math.max(90, learnedPoop.lowerQuartileMins - learnedPoop.deltaMins);
     // Tonight's bedtime: the first after today's 04:00, also for a dog up before its learned wake-up
     const todayStart = getOccurrenceOfClockTimeInTimezone(now, 4, tz, getLocalHour(now, tz) < 4 ? -1 : 0);
     const tonightBedtime = getNextOccurrenceOfClockTime(todayStart, sleepSchedule.bedtimeHour, tz);
+    // The pee card's time is when the dog can hold until; the last walk is at bedtime at the latest (once past, due now)
+    const isPeeHoldTime = walk?.nextExpectedAt != null && walk.nextExpectedAt.getTime() === walk.standardExpectedAt?.getTime();
+    const nextWalk = walk?.nextExpectedAt && isPeeHoldTime && walk.nextExpectedAt.getTime() > tonightBedtime.getTime()
+      ? new Date(Math.min(walk.nextExpectedAt.getTime(), Math.max(tonightBedtime.getTime(), now.getTime())))
+      : walk?.nextExpectedAt ?? null;
     const isNextWalkDue = nextWalk !== null
       && nextWalk.getTime() >= lastPoopTime + earliestWalkMins * 60 * 1000
       && nextWalk.getTime() <= tonightBedtime.getTime() + 60 * 60 * 1000;

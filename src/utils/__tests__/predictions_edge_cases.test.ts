@@ -712,6 +712,12 @@ describe('Pee card states (review 2026-12-13)', () => {
     expect([spring.peeMode, at(spring.nextPeeExpectedAt!)]).toEqual(['daytime_baseline', '2026-03-29 03:00']);
     const autumn = calculatePredictions([act('pee', '2026-10-24T22:00:00+02:00')], adult, new Date('2026-10-24T23:00:00+02:00'), TIME_ZONE, lateNight);
     expect([autumn.peeMode, at(autumn.nextPeeExpectedAt!)]).toEqual(['daytime_baseline', '2026-10-25 02:00']);
+    // The 01:30 bedtime resolves on the right side of the switch: the card goes to the morning at bedtime + 1 h 30 in real
+    // time (04:00 summer time in spring, 02:00 winter time in autumn)
+    const springAsleep = calculatePredictions([act('pee', '2026-03-28T22:00:00+01:00')], adult, new Date('2026-03-29T04:05:00+02:00'), TIME_ZONE, lateNight);
+    expect([springAsleep.peeMode, springAsleep.peeReason]).toEqual(['night_sleep', 'Morning outing (~08:30)']);
+    const autumnAsleep = calculatePredictions([act('pee', '2026-10-24T22:00:00+02:00')], adult, new Date('2026-10-25T02:30:00+01:00'), TIME_ZONE, lateNight);
+    expect([autumnAsleep.peeMode, autumnAsleep.peeReason]).toEqual(['night_sleep', 'Morning outing (~08:30)']);
   });
 
   it('a 03:30 pee after the clocks go back belongs to the evening before: at 07:01 "First pee of the day"', () => {
@@ -721,11 +727,11 @@ describe('Pee card states (review 2026-12-13)', () => {
   });
 });
 
-it('the post-meal pee card\'s baseline is the card without the meal', () => {
-  const logs = [logAt('pee', '2026-09-15', '20:00')];
-  const withoutMeal = predictAt(logs, threeMonthsOld, '2026-09-15', '20:45', NIGHT_22_TO_07);
-  expect(withoutMeal.peeMode).toBe('daytime_baseline');
-  const withMeal = predictAt([...logs, logAt('food', '2026-09-15', '20:40', { quantityGrams: 60 })], threeMonthsOld, '2026-09-15', '20:45', NIGHT_22_TO_07);
+it('the post-meal pee card\'s baseline is the card without the meal: the morning outing here, not last pee + interval', () => {
+  const logs = [logAt('pee', '2026-09-15', '21:00')]; // 21:00 + 3 h = 00:00, past bedtime + half the interval (23:30)
+  const withoutMeal = predictAt(logs, threeMonthsOld, '2026-09-15', '21:45', NIGHT_22_TO_07);
+  expect([withoutMeal.peeReason, at(withoutMeal.nextPeeExpectedAt!)]).toEqual(['Morning outing (~07:00)', '2026-09-16 07:00']);
+  const withMeal = predictAt([...logs, logAt('food', '2026-09-15', '21:40', { quantityGrams: 60 })], threeMonthsOld, '2026-09-15', '21:45', NIGHT_22_TO_07);
   expect(withMeal.peeMode).toBe('post_meal_override');
   expect(withMeal.standardPeeExpectedAt).toEqual(withoutMeal.nextPeeExpectedAt);
 });
