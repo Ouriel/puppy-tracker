@@ -1,6 +1,6 @@
 import healthProtocols from '../data/healthProtocols.json';
 import { containsWords } from '../data/breedsCatalog';
-import type { HealthRecord, PuppyProfile } from '../types';
+import type { HealthRecord } from '../types';
 import type { TranslationKeys } from '../i18n/types';
 import { getPuppyAge } from './predictions';
 import { formatLocalDate } from './date';
@@ -145,11 +145,8 @@ function getRenewalKey(record: HealthStatusRecord): string {
   return findVaccineProtocol(record.name)?.id ?? record.name.trim().toLowerCase();
 }
 
-/**
- * What an antiparasitic protects from: worms, fleas and ticks, or both (an all-in-one such as Credelio Plus).
- * 'tapeworms' is only the tapeworm line's (getTapewormDue): products are matched on worms, fleas and ticks.
- */
-export type Protection = 'worms' | 'fleasTicks' | 'tapeworms';
+/** What an antiparasitic protects from: worms, fleas and ticks, or both (an all-in-one such as Credelio Plus). */
+export type Protection = 'worms' | 'fleasTicks';
 
 /**
  * What a product renews, by its category. Advocate and Stronghold (`worms_fleas`) kill fleas but not ticks (neither label
@@ -214,7 +211,7 @@ export function getProductTreatment(record: Pick<HealthRecord, 'type' | 'name'>)
 /** The treatment still due: the worm dose, the flea and tick one, or both (an all-in-one's). Never called with none. */
 export function getDueTreatment(protections: Protection[]): Treatment {
   if (protections.length > 1) return 'allInOne';
-  return protections[0];
+  return protections[0] === 'worms' ? 'worms' : 'fleasTicks';
 }
 
 /** The product list's line, in the app's language: 'Milpro • vermifuge • mensuel avant 6 mois, puis tous les 3 mois'. */
@@ -275,51 +272,14 @@ const VACCINE_RENEWED_BY: Record<string, string[]> = {
 export function getHealthRecordStatus(record: HealthStatusRecord, allRecords: HealthStatusRecord[]): HealthUrgency {
   if (!record.boosterDate) return 'upToDate';
   if (isRenewed(record, allRecords)) return 'fulfilled';
-  return getUrgencyByDate(record.boosterDate);
-}
 
-function getUrgencyByDate(dueDate: string): HealthUrgency {
   // Calendar dates on this device: a dose due today is due all day, not overdue from midnight UTC
-  const daysUntilDue = (Date.parse(dueDate.slice(0, 10)) - Date.parse(formatLocalDate())) / (1000 * 60 * 60 * 24);
+  const today = formatLocalDate();
+  const daysUntilDue = (Date.parse(record.boosterDate.slice(0, 10)) - Date.parse(today)) / (1000 * 60 * 60 * 24);
+
   if (daysUntilDue < 0) return 'overdue';
   if (daysUntilDue <= 14) return 'soon';
   return 'upToDate';
-}
-
-/** The tapeworm line: a due line of its own, not a stored record ("Done" opens the deworming form on its product). */
-const TAPEWORM_DUE_ID = 'tapeworms-due';
-export const isTapewormDue = (recordId: string | null) => recordId?.startsWith(TAPEWORM_DUE_ID) ?? false;
-
-/** Whether a dose holds a tapeworm drug: praziquantel (Milpro, Milbemax, Strantel, Dolpac). Credelio Plus, Nexgard Spectra,
- * Simparica Trio, Advocate, Stronghold and the puppy Drontal have none. */
-function hasTapewormDrug(record: Pick<HealthRecord, 'type' | 'name'>): boolean {
-  return record.type === 'deworming' && /praziquantel/i.test(findAntiparasitic(record.name)?.activeIngredients ?? '');
-}
-
-/**
- * The tapeworm dose due, as a record-shaped line (isTapewormDue): puppies are dewormed against roundworms, and from
- * 6 months a dog whose risk is unknown gets a tapeworm drug at least every 3 months (ESCCAP GL1: "at least 4 times a
- * year"; checked 2026-12-13). Due 3 months after the last dose with one, never before 6 months of age. null with no birth
- * date or no deworming logged (the household does not track them here), when that dose's next date was emptied (the
- * owner's choice: no date is made up for it), or while its own line is still open (it already says when the next wormer
- * is due, a date the owner may have pushed out on the vet's advice).
- */
-export function getTapewormDue(records: HealthRecord[], puppy: Pick<PuppyProfile, 'id' | 'birthDate'>): HealthRecord | null {
-  if (Number.isNaN(Date.parse(puppy.birthDate ?? '')) || !records.some((record) => record.type === 'deworming')) return null;
-  const lastDose = records.filter(hasTapewormDrug).sort((first, second) => second.date.localeCompare(first.date))[0];
-  const startDate = addMonths(puppy.birthDate, 6);
-  const dueDate = lastDose && addMonths(lastDose.date, 3) > startDate ? addMonths(lastDose.date, 3) : startDate;
-  if (lastDose && !lastDose.boosterDate) return null;
-  if (lastDose && getHealthRecordStatus(lastDose, records) !== 'fulfilled') return null;
-  return {
-    id: `${TAPEWORM_DUE_ID}-${puppy.id}`, // one per dog: the calendar event's UID
-    householdId: lastDose?.householdId ?? '',
-    puppyId: puppy.id,
-    type: 'deworming',
-    name: lastDose?.productName || lastDose?.name || '',
-    date: lastDose?.date ?? startDate,
-    boosterDate: dueDate,
-  };
 }
 
 /**
@@ -342,13 +302,11 @@ export function formatProductAndLot(record: Pick<HealthRecord, 'productName' | '
  * "À faire": every record no later one renews that has a next date, with its status and, for an antiparasitic, what it
  * still protects from (its line's label); overdue first, then the soonest.
  */
-export function getNextDue(records: HealthRecord[], puppy?: Pick<PuppyProfile, 'id' | 'birthDate'>): Array<{ record: HealthRecord; urgency: HealthUrgency; protections: Protection[] | null }> {
-  const tapewormDue = puppy ? getTapewormDue(records, puppy) : null;
+export function getNextDue(records: HealthRecord[]): Array<{ record: HealthRecord; urgency: HealthUrgency; protections: Protection[] | null }> {
   return records
     .filter((record) => record.boosterDate)
     .map((record) => ({ record, urgency: getHealthRecordStatus(record, records), protections: getOpenProtections(record, records) }))
     .filter((item) => item.urgency !== 'fulfilled')
-    .concat(tapewormDue ? [{ record: tapewormDue, urgency: getUrgencyByDate(tapewormDue.boosterDate!), protections: ['tapeworms'] }] : [])
     // Same day: by id, so every caller gets the same order whatever the order it passes
     .sort((first, second) => first.record.boosterDate!.localeCompare(second.record.boosterDate!) || first.record.id.localeCompare(second.record.id));
 }

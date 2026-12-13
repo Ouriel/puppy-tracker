@@ -268,7 +268,7 @@ export const DogHealthSummary: React.FC<DogHealthSummaryProps> = React.memo(({
 
         {/* Every open next date, overdue first: the passport opens on the same list */}
         <div className="bg-slate-950/60 p-3 sm:p-4 rounded-xl border border-slate-800">
-          <HealthDueList records={puppyRecords} dogName={profile.name} puppy={profile} state={healthRecordsState} onDone={(record) => onOpenHealthPassport(record.id)} />
+          <HealthDueList records={puppyRecords} dogName={profile.name} state={healthRecordsState} onDone={(record) => onOpenHealthPassport(record.id)} />
         </div>
 
         {/* Button: View Full Health Passport */}

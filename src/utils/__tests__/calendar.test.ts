@@ -106,13 +106,6 @@ describe('buildDueDateIcs: one all-day event on the next date', () => {
     expect(property(content, 'DESCRIPTION')).toBe('DESCRIPTION:Donné le 20 septembre 2026');
   });
 
-  it('a tapeworm line before any tapeworm dose: what is due, and no "given on" (nothing was given)', () => {
-    const tapeworms = { ...credelio, id: 'tapeworms-due-pup-1', name: '', productName: undefined, date: '2026-09-27', boosterDate: '2026-12-27' };
-    const { content } = buildDueDateIcs(tapeworms, 'Balma', fr, 'fr', ['tapeworms']);
-    expect(property(content, 'SUMMARY')).toBe('SUMMARY:Balma\u00a0: vermifuge contre les ténias à faire');
-    expect(property(content, 'DESCRIPTION')).toBe('DESCRIPTION:');
-  });
-
   it('in French: the title, the given date and the clinic', () => {
     const { content } = buildDueDateIcs(vaccine, 'Rex', fr, 'fr');
     expect(property(content, 'SUMMARY')).toBe('SUMMARY:Rex\u00a0: CHPPi + L4 à faire');

@@ -712,11 +712,11 @@ export function printHealthPassportReport(
   const dogNotes = cutText(profile.notes, 300);
 
   // "À faire": every open next date, overdue first, as on screen
-  const dueItems = getNextDue([...vaccinations, ...dewormings], profile);
+  const dueItems = getNextDue([...vaccinations, ...dewormings]);
   const urgencyText: Record<string, string> = isFrench ? { overdue: 'en retard', soon: 'bientôt' } : { overdue: 'overdue', soon: 'soon' };
   const moreToDo = dueItems.length - PRINT_CAPS.toDo;
   const toDoRows = dueItems.slice(0, PRINT_CAPS.toDo).map(({ record, urgency, protections }) => `
-    <tr data-row><td>${[protections && t.health.treatments[getDueTreatment(protections)], getRecordShortName(record, lang)].filter(Boolean).map((part) => esc(part as string)).join(' · ')}</td><td>${formatDayMonthYear(record.boosterDate!)}</td><td class="${urgency}">${urgencyText[urgency] ?? ''}</td></tr>`).join('');
+    <tr data-row><td>${protections ? `${esc(t.health.treatments[getDueTreatment(protections)])} · ` : ''}${esc(getRecordShortName(record, lang))}</td><td>${formatDayMonthYear(record.boosterDate!)}</td><td class="${urgency}">${urgencyText[urgency] ?? ''}</td></tr>`).join('');
 
   // Every open shot first (a rabies shot good for 3 years is what a kennel reads this page for), then the latest renewed ones
   const sortedVaccines = [...vaccinations].sort(byDateDesc);

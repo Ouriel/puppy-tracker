@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { calculateNextVaccineBooster, calculateNextAntiparasiticDate, findVaccineProtocol, getTapewormDue, getAntiparasiticLabel, getHealthProtocols, getHealthRecordDateError, getHealthRecordStatus, getNextDue, getProtections, getRecordShortName } from '../health';
+import { calculateNextVaccineBooster, calculateNextAntiparasiticDate, findVaccineProtocol, getAntiparasiticLabel, getHealthProtocols, getHealthRecordDateError, getHealthRecordStatus, getNextDue, getProtections, getRecordShortName } from '../health';
 import { en } from '../../i18n/en';
 import { fr } from '../../i18n/fr';
 import type { HealthRecord } from '../../types';
@@ -770,49 +770,5 @@ describe('Withdrawn products (France, checked 2026-12-13)', () => {
     // Typed brand names still resolve
     expect(findVaccineProtocol('CaniLeish')?.id).toBe('leishmaniose');
     expect(findVaccineProtocol('Pirodog')?.id).toBe('piroplasmose');
-  });
-});
-
-describe('Tapeworm line (ESCCAP GL1, checked 2026-12-13: from 6 months, a tapeworm drug at least every 3 months)', () => {
-  const puppy = { id: 'pup-1', birthDate: '2026-03-27' }; // 6 months on 27 Sept
-  const dose = (id: string, name: string, date: string, boosterDate: string | null): HealthRecord =>
-    ({ id, householdId: 'hh-1', puppyId: puppy.id, type: 'deworming', name, productName: name, date, boosterDate });
-  const tapewormLine = (records: HealthRecord[]) => getTapewormDue(records, puppy);
-
-  it('no praziquantel ever (Drontal Chiot, then Credelio Plus): due at 6 months', () => {
-    const records = [dose('d1', 'Drontal Chiot (Sirop / Comprimés)', '2026-05-24', '2026-06-24'), dose('d2', 'Credelio Plus', '2026-09-27', '2026-12-27')];
-    expect(tapewormLine(records)).toMatchObject({ type: 'deworming', name: '', boosterDate: '2026-09-27' });
-    expect(getNextDue(records, puppy).find((item) => item.protections?.includes('tapeworms'))?.protections).toEqual(['tapeworms']);
-  });
-
-  it('a Milpro whose own line is open already says when the next wormer is due: no second line', () => {
-    expect(tapewormLine([dose('d1', 'Milpro', '2026-10-01', '2027-01-01')])).toBeNull();
-  });
-
-  it('a Milpro whose next date the owner pushed out (vet\'s advice): one line, the Milpro\'s, not a second one before it', () => {
-    expect(tapewormLine([dose('d1', 'Milpro', '2026-10-01', '2027-03-01')])).toBeNull();
-  });
-
-  it('a Milpro whose worm line a Credelio Plus renewed: the tapeworm dose 3 months after the Milpro, on its product', () => {
-    const records = [dose('d1', 'Milpro', '2026-10-01', '2027-01-01'), dose('d2', 'Credelio Plus', '2026-11-01', '2026-12-01')];
-    expect(tapewormLine(records)).toMatchObject({ name: 'Milpro', date: '2026-10-01', boosterDate: '2027-01-01' });
-  });
-
-  it('a puppy Milbemax at 3 months: not before 6 months', () => {
-    const records = [dose('d1', 'Milbemax', '2026-06-27', '2026-07-27'), dose('d2', 'Credelio Plus', '2026-07-27', '2026-08-27')];
-    expect(tapewormLine(records)?.boosterDate).toBe('2026-09-27');
-  });
-
-  it('none without a birth date, without any deworming logged, or when the tapeworm dose\'s next date was emptied', () => {
-    expect(getTapewormDue([dose('d1', 'Credelio Plus', '2026-09-27', '2026-10-27')], { id: 'pup-1', birthDate: '' })).toBeNull();
-    expect(tapewormLine([])).toBeNull();
-    expect(tapewormLine([dose('d1', 'Milpro', '2026-10-01', null)])).toBeNull();
-  });
-
-  it('Strantel, Dolpac and Drontal Chien tablets hold praziquantel; Advocate, Stronghold, Simparica Trio and Nexgard Spectra do not', () => {
-    for (const product of ['Strantel', 'Dolpac', 'Drontal Chien (Comprimés)']) expect(tapewormLine([dose('d1', product, '2026-10-01', '2027-01-01')]), product).toBeNull();
-    for (const product of ['Advocate', 'Stronghold', 'Simparica Trio', 'Nexgard Spectra']) {
-      expect(tapewormLine([dose('d1', product, '2026-10-01', '2026-11-01')])?.boosterDate, product).toBe('2026-09-27');
-    }
   });
 });
