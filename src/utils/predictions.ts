@@ -424,8 +424,8 @@ function getPeeCeilingMinutes(ageMonths?: number): number {
 }
 
 /**
- * The learned wake-up and bedtime are medians, so about half the days start before or end after them: their first and
- * last gaps still count within 1 h 30. A young puppy's night break, about 4 h after its last pee, stays out.
+ * The learned wake-up is a median, so about half the days start before it: their first gap still counts from 1 h 30
+ * before it, never before 05:00 (the night, as for the night break and the sleep schedule).
  */
 const WAKING_HOURS_SLACK_HOURS = 1.5;
 
@@ -437,7 +437,7 @@ export function isDaytimePeeGap(previous: Date, current: Date, sleepSchedule: Sl
   const gapMinutes = (current.getTime() - previous.getTime()) / 60000;
   const maxGapMinutes = Math.min(2 * getPeeCeilingMinutes(ageMonths), MAX_DAYTIME_PEE_GAP_MINUTES);
   if (gapMinutes < 45 || gapMinutes > maxGapMinutes || !isSameLogicalDate(previous, current, timeZone)) return false;
-  const dayStart = (sleepSchedule.wakeupHour - WAKING_HOURS_SLACK_HOURS + 24) % 24;
+  const dayStart = Math.min(sleepSchedule.wakeupHour, Math.max(sleepSchedule.wakeupHour - WAKING_HOURS_SLACK_HOURS, 5));
   return isDaytimeHour(getLocalDecimalHour(previous, timeZone), dayStart, sleepSchedule.bedtimeHour)
     && isDaytimeHour(getLocalDecimalHour(current, timeZone), dayStart, sleepSchedule.bedtimeHour);
 }

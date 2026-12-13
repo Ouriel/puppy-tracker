@@ -197,6 +197,14 @@ describe('predictions utility — comprehensive test suite', () => {
       expect(calculateLearnedIntervalMinutes(pees, 'pee', 120, utcSchedule, 'UTC', 3)).toMatchObject({ intervalMins: 180, sampleCount: 6, isLearned: true });
     });
 
+    it('leaves out a young puppy\'s 04:40 night break with a 06:00 wake-up: daytime never starts before 05:00', () => {
+      // Wake-up 06:00 (slack would reach 04:30): 04:40 → 07:30 is the night; 07:30 → 09:30 → 11:30 are daytime gaps
+      const pees = peesEveryDay(['04:40', '07:30', '09:30', '11:30']);
+      const schedule = { bedtimeHour: 22, wakeupHour: 6, bedtimeStr: '22:00', wakeupStr: '06:00' };
+
+      expect(calculateLearnedIntervalMinutes(pees, 'pee', 120, schedule, 'UTC', 1.9)).toMatchObject({ intervalMins: 120, sampleCount: 6, isLearned: true });
+    });
+
     it('gives the longest daytime hold of the last 14 days, overnight gaps and older days left out', () => {
       const pees = logsAt('pee', [
         '2026-08-01T09:00:00Z', '2026-08-01T19:00:00Z', // 10 h, more than 14 days before 17 Aug
