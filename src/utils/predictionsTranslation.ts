@@ -39,7 +39,6 @@ const FRENCH: Translations = {
   },
   patterns: [
     [/Morning outing \(~(.+?)\)/, (time) => `Sortie du matin (~${time})`],
-    [/Before bed \(~(.+?)\)/, (time) => `Avant le coucher (~${time})`],
     [/Next walk \(~(.+?)\)/, (time) => `Prochaine sortie (~${time})`],
     [/First pee of the day \(~(.+?)\)/, (time) => `Premier pipi du jour (~${time})`],
     [/First poop of the day \(~(.+?)\)/, (time) => `Premier caca du jour (~${time})`],

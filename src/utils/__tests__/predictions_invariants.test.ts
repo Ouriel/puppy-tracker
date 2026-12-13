@@ -156,6 +156,11 @@ function brokenInvariants({ timeZone, now, profile, activities }: Case): string[
     if (mode === 'night_sleep' && !isNightNow) broken.push(`${card}: night mode outside the night hours`);
     if (card !== 'food' && next.getTime() < lastLogOf(card) - MINUTE) broken.push(`${card}: due before its last log`);
   }
+  // Owner, 2026-12-13: the pee card is the time the dog can hold. Its time is never before last pee + its interval, except a
+  // post-meal reminder (its own learned delay) or the first pee of the day at wake-up (the night's rule)
+  const holdUntil = result.standardPeeExpectedAt?.getTime();
+  if (result.peeMode === 'daytime_baseline' && !result.peeReason.startsWith('First pee of the day') && result.nextPeeExpectedAt
+    && holdUntil !== undefined && result.nextPeeExpectedAt.getTime() < holdUntil - MINUTE) broken.push('pee: due before the dog\'s hold time');
   return broken;
 }
 

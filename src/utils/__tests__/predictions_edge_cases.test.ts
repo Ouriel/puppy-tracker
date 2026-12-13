@@ -646,19 +646,17 @@ describe('P6: "Learned average" after 3 usable gaps', () => {
 });
 
 describe('Pee card states (review 2026-12-13)', () => {
-  // Owner, 2026-12-13: red at bedtime was wrong ("she can still wait"): the walk is due, the bladder is not past its gap
-  it('"Before bed" is calm, then amber from 20 min before bedtime until the usual gap runs out, then red', () => {
+  // Owner, 2026-12-13: the card is the time the dog can hold ("she can still wait"), not bedtime
+  it('a pee due after bedtime keeps the dog\'s time: calm, amber 20 min before, red after it, morning from bedtime + 1 h 30', () => {
     const logs = [logAt('pee', '2026-08-15', '19:00')]; // adult: 19:00 + 4 h = 23:00, past the 22:00 bedtime
-    const calm = predictAt(logs, adult, '2026-08-15', '21:00', NIGHT_22_TO_07);
-    expect([calm.peeReason, calm.peeUrgency, at(calm.nextPeeExpectedAt!)]).toEqual(['Before bed (~22:00)', 'safe', '2026-08-15 22:00']);
-    expect(predictAt(logs, adult, '2026-08-15', '21:45', NIGHT_22_TO_07).peeUrgency).toBe('soon');
-    for (const clock of ['22:10', '22:59']) {
-      const pastBedtime = predictAt(logs, adult, '2026-08-15', clock, NIGHT_22_TO_07);
-      expect([pastBedtime.peeReason, at(pastBedtime.nextPeeExpectedAt!), pastBedtime.peeUrgency], clock).toEqual(['Before bed (~22:00)', `2026-08-15 ${clock}`, 'soon']);
+    for (const clock of ['21:00', '22:10', '22:39']) {
+      const calm = predictAt(logs, adult, '2026-08-15', clock, NIGHT_22_TO_07);
+      expect([calm.peeReason, at(calm.nextPeeExpectedAt!), calm.peeUrgency], clock).toEqual(['Standard bladder interval (~4h)', '2026-08-15 23:00', 'safe']);
     }
-    // Red from when the gap ran out (23:00), not from bedtime
-    const late = predictAt(logs, adult, '2026-08-15', '23:05', NIGHT_22_TO_07);
-    expect([late.peeMode, late.peeReason, at(late.nextPeeExpectedAt!), late.peeUrgency]).toEqual(['daytime_baseline', 'Before bed (~22:00)', '2026-08-15 23:00', 'overdue']);
+    expect(predictAt(logs, adult, '2026-08-15', '22:45', NIGHT_22_TO_07).peeUrgency).toBe('soon');
+    expect(predictAt(logs, adult, '2026-08-15', '23:05', NIGHT_22_TO_07).peeUrgency).toBe('overdue');
+    const asleep = predictAt(logs, adult, '2026-08-15', '23:31', NIGHT_22_TO_07);
+    expect([asleep.peeReason, asleep.peeUrgency]).toEqual(['Morning outing (~07:00)', 'safe']);
   });
 
   it('"First pee of the day" is calm, then amber 20 min before the wake-up, when the family is up early', () => {
@@ -708,12 +706,18 @@ describe('Pee card states (review 2026-12-13)', () => {
     expect([result.peeMode, result.peeReason, at(result.nextPeeExpectedAt!)]).toEqual(['daytime_baseline', 'Standard bladder interval (~1h30)', '2026-08-15 06:45']);
   });
 
-  it('a 01:30 bedtime on both DST nights: "Before bed (~01:30)"', () => {
+  it('a 01:30 bedtime on both DST nights: the 4 h hold counts real hours (03:00 when the clocks go forward at 02:00; 02:00, before they go back at 03:00)', () => {
     const lateNight: SleepSchedule = { bedtimeHour: 1.5, wakeupHour: 8.5, bedtimeStr: '01:30', wakeupStr: '08:30' };
     const spring = calculatePredictions([act('pee', '2026-03-28T22:00:00+01:00')], adult, new Date('2026-03-28T23:00:00+01:00'), TIME_ZONE, lateNight);
-    expect([spring.peeReason, at(spring.nextPeeExpectedAt!)]).toEqual(['Before bed (~01:30)', '2026-03-29 01:30']);
+    expect([spring.peeMode, at(spring.nextPeeExpectedAt!)]).toEqual(['daytime_baseline', '2026-03-29 03:00']);
     const autumn = calculatePredictions([act('pee', '2026-10-24T22:00:00+02:00')], adult, new Date('2026-10-24T23:00:00+02:00'), TIME_ZONE, lateNight);
-    expect([autumn.peeReason, at(autumn.nextPeeExpectedAt!)]).toEqual(['Before bed (~01:30)', '2026-10-25 01:30']);
+    expect([autumn.peeMode, at(autumn.nextPeeExpectedAt!)]).toEqual(['daytime_baseline', '2026-10-25 02:00']);
+    // The 01:30 bedtime resolves on the right side of the switch: the card goes to the morning at bedtime + 1 h 30 in real
+    // time (04:00 summer time in spring, 02:00 winter time in autumn)
+    const springAsleep = calculatePredictions([act('pee', '2026-03-28T22:00:00+01:00')], adult, new Date('2026-03-29T04:05:00+02:00'), TIME_ZONE, lateNight);
+    expect([springAsleep.peeMode, springAsleep.peeReason]).toEqual(['night_sleep', 'Morning outing (~08:30)']);
+    const autumnAsleep = calculatePredictions([act('pee', '2026-10-24T22:00:00+02:00')], adult, new Date('2026-10-25T02:30:00+01:00'), TIME_ZONE, lateNight);
+    expect([autumnAsleep.peeMode, autumnAsleep.peeReason]).toEqual(['night_sleep', 'Morning outing (~08:30)']);
   });
 
   it('a 03:30 pee after the clocks go back belongs to the evening before: at 07:01 "First pee of the day"', () => {
@@ -723,11 +727,11 @@ describe('Pee card states (review 2026-12-13)', () => {
   });
 });
 
-it('the post-meal pee card\'s baseline is the card without the meal: "Before bed (~22:00)" here, not last pee + interval', () => {
-  const logs = [logAt('pee', '2026-09-15', '20:00')];
-  const withoutMeal = predictAt(logs, threeMonthsOld, '2026-09-15', '20:45', NIGHT_22_TO_07);
-  expect([withoutMeal.peeReason, at(withoutMeal.nextPeeExpectedAt!)]).toEqual(['Before bed (~22:00)', '2026-09-15 22:00']);
-  const withMeal = predictAt([...logs, logAt('food', '2026-09-15', '20:40', { quantityGrams: 60 })], threeMonthsOld, '2026-09-15', '20:45', NIGHT_22_TO_07);
+it('the post-meal pee card\'s baseline is the card without the meal: the morning outing here, not last pee + interval', () => {
+  const logs = [logAt('pee', '2026-09-15', '21:00')]; // 21:00 + 3 h = 00:00, past bedtime + half the interval (23:30)
+  const withoutMeal = predictAt(logs, threeMonthsOld, '2026-09-15', '21:45', NIGHT_22_TO_07);
+  expect([withoutMeal.peeReason, at(withoutMeal.nextPeeExpectedAt!)]).toEqual(['Morning outing (~07:00)', '2026-09-16 07:00']);
+  const withMeal = predictAt([...logs, logAt('food', '2026-09-15', '21:40', { quantityGrams: 60 })], threeMonthsOld, '2026-09-15', '21:45', NIGHT_22_TO_07);
   expect(withMeal.peeMode).toBe('post_meal_override');
   expect(withMeal.standardPeeExpectedAt).toEqual(withoutMeal.nextPeeExpectedAt);
 });

@@ -969,7 +969,8 @@ describe('predictions utility — comprehensive test suite', () => {
     it('moves to the walk after when a walk passes without a poop', () => {
       const pred = predictAt([...morning, act('pee', '2026-08-14T16:30:00+02:00')], '17:00');
 
-      expect(pred.peeReason).toBe('Before bed (~22:30)');
+      // The pee card keeps the time the dog can hold (23:30); the poop comes with the last walk, at bedtime at the latest
+      expect(pred.peeReason).toBe('Learned average: ~7h bladder interval');
       expect(pred.poopReason).toBe('Next walk (~22:30)');
     });
 

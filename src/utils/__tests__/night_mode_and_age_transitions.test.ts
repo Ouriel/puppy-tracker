@@ -28,7 +28,8 @@ describe('Night Mode, Evening Outings, and Age Transitions Comprehensive Test Su
   });
 
   // 2. Bladder Interval Landing Past Bedtime
-  it('points tonight pre-bed walk at bedtime when the 4h interval lands past it (19:00 + 4h = 23:00)', () => {
+  // Owner, 2026-12-13: the card is the time the dog can hold, not bedtime
+  it('keeps the dog\'s hold time when the 4h interval lands past bedtime (19:00 + 4h = 23:00, bedtime 22:35)', () => {
     const activities = [act('pee', '2026-08-30T19:00:00+02:00')];
 
     const refTime = new Date('2026-08-30T22:15:00+02:00'); // 22:15 PM
@@ -36,9 +37,9 @@ describe('Night Mode, Evening Outings, and Age Transitions Comprehensive Test Su
 
     expect(pred.peeMode).toBe('daytime_baseline');
     expect(pred.nextPeeExpectedAt).not.toBeNull();
-    // Due past bedtime (22:35) but within bedtime + interval/2 (00:35): tonight's last walk, at bedtime, not 23:00
-    expect(at(pred.nextPeeExpectedAt!)).toBe('2026-08-30 22:35');
-    expect(pred.peeReason).toBe('Before bed (~22:35)');
+    // Due past bedtime (22:35) but within bedtime + interval/2 (00:35): tonight's last walk, when the dog needs it
+    expect(at(pred.nextPeeExpectedAt!)).toBe('2026-08-30 23:00');
+    expect(pred.peeReason).toBe('Standard bladder interval (~4h)');
     expect(pred.standardPeeExpectedAt && at(pred.standardPeeExpectedAt)).toBe('2026-08-30 23:00');
   });
 
@@ -583,10 +584,10 @@ describe('Night Mode, Evening Outings, and Age Transitions Comprehensive Test Su
     };
     const eveningRef = new Date('2026-09-10T21:00:00+02:00'); // 21:00 PM
 
-    // Scenario A: Last pee at 19:00 (interval 4h -> due at 23:00, past bedtime but <= 22:30 + 2h) -> PRESERVED for tonight, at bedtime
+    // Scenario A: Last pee at 19:00 (interval 4h -> due at 23:00, past bedtime but <= 22:30 + 2h) -> PRESERVED for tonight, at 23:00
     const peePred = calculatePredictions([act('pee', '2026-09-10T19:00:00+02:00')], PISTACHE, eveningRef, 'Europe/Paris', sleepSchedule);
     expect(peePred.peeMode).toBe('daytime_baseline');
-    expect(at(peePred.nextPeeExpectedAt!)).toBe('2026-09-10 22:30');
+    expect(at(peePred.nextPeeExpectedAt!)).toBe('2026-09-10 23:00');
 
     // Scenario B: Last poop at 18:48 (interval 9h30 -> due at 04:18 AM > 22:30 + 4h45) -> ROLLED OVER to morning
     const poopActivities = [
@@ -617,20 +618,19 @@ describe('Night Mode, Evening Outings, and Age Transitions Comprehensive Test Su
 
     // Bladder interval: 4 hours (240m)
     // Scenario 1: Peed at 20:30 (at 23:00 bedtime, 2.5h / 4h = 62.5% elapsed >= 50%) -> PRESERVED for the pre-bed outing,
-    // at bedtime (23:00) rather than when the interval ends (00:30), when nobody is up
+    // when the interval ends (00:30): the time the dog can hold (owner, 2026-12-13)
     const activities1 = [act('pee', '2026-09-10T20:30:00+02:00')];
     const pred1 = calculatePredictions(newestFirst(activities1), PISTACHE, new Date('2026-09-10T22:30:00+02:00'), 'Europe/Paris', sleepSchedule);
-    expect(at(pred1.nextPeeExpectedAt!)).toBe('2026-09-10 23:00'); // Tonight's pre-bed outing
+    expect(at(pred1.nextPeeExpectedAt!)).toBe('2026-09-11 00:30'); // Tonight's pre-bed outing
     expect(pred1.peeMode).toBe('daytime_baseline');
-    expect(pred1.peeReason).toBe('Before bed (~23:00)');
+    expect(pred1.peeReason).toBe('Standard bladder interval (~4h)');
 
     // Scenario 1b: same pee, at 23:15 after bedtime: 00:30 is past bedtime + interval/3 (00:20) but within
     // bedtime + interval/2 (01:00), so the outing is still preserved instead of switching to night mode
     const pred1b = calculatePredictions(newestFirst(activities1), PISTACHE, new Date('2026-09-10T23:15:00+02:00'), 'Europe/Paris', sleepSchedule);
     expect(pred1b.peeMode).toBe('daytime_baseline');
-    // Owner, 2026-12-13: the walk is late but the 4 h gap (00:30) has not run out, so it is due now (amber), not overdue
-    expect(at(pred1b.nextPeeExpectedAt!)).toBe('2026-09-10 23:15');
-    expect(pred1b.peeUrgency).toBe('soon');
+    expect(at(pred1b.nextPeeExpectedAt!)).toBe('2026-09-11 00:30');
+    expect(pred1b.peeUrgency).toBe('safe');
 
     // Scenario 2: Peed at 22:15 (at 23:00 bedtime, 0.75h / 4h = 18.75% elapsed < 50%) -> ROLLED OVER to morning wakeup (08:00 AM)
     const activities2 = [act('pee', '2026-09-10T22:15:00+02:00')];

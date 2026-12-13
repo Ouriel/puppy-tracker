@@ -181,7 +181,6 @@ describe("predictionsTranslation utility", () => {
     // Every reason template of predictNextPee, predictNextPoop and predictNextFood is covered
     const templates = new Set([...reasons].map((reason) => reason.replace(/\d+/g, "#")));
     expect([...templates].sort()).toEqual([
-      "Before bed (~#:#)",
       "Breakfast (~#:#, Meal # of #)",
       "Daily goal reached (# meals)",
       "Daily goal reached (#g)",
