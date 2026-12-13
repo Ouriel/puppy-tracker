@@ -141,22 +141,20 @@ function createDateInTimezone(dateStr: string, timeStr: string, timeZone?: strin
       hour12: false,
     });
 
-    const parts = formatter.formatToParts(utcDate);
-    const getPart = (type: string) => parseInt(parts.find((part) => part.type === type)?.value || '0', 10);
-
-    let formattedHour = getPart('hour');
-    if (formattedHour === 24) formattedHour = 0;
-    const targetTimeInTz = Date.UTC(
-      getPart('year'),
-      getPart('month') - 1,
-      getPart('day'),
-      formattedHour,
-      getPart('minute'),
-      getPart('second')
-    );
-
-    const offsetMs = targetTimeInTz - utcDate.getTime();
-    return new Date(utcDate.getTime() - offsetMs);
+    // The zone's offset from UTC at an instant
+    const offsetAt = (instant: Date) => {
+      const parts = formatter.formatToParts(instant);
+      const getPart = (type: string) => parseInt(parts.find((part) => part.type === type)?.value || '0', 10);
+      return Date.UTC(getPart('year'), getPart('month') - 1, getPart('day'), getPart('hour') % 24, getPart('minute'), getPart('second')) - instant.getTime();
+    };
+    // The offset at the naive UTC instant can be the wrong side of a DST change: read it again at the first guess
+    const firstGuess = new Date(utcDate.getTime() - offsetAt(utcDate));
+    const secondGuess = new Date(utcDate.getTime() - offsetAt(firstGuess));
+    const showsAskedTime = (instant: Date) => instant.getTime() + offsetAt(instant) === utcDate.getTime();
+    if (showsAskedTime(secondGuess)) return secondGuess;
+    if (showsAskedTime(firstGuess)) return firstGuess;
+    // A time in the hour skipped in spring: the later guess (02:30 becomes 03:30), as Date does, east or west of UTC
+    return new Date(Math.max(firstGuess.getTime(), secondGuess.getTime()));
   } catch {
     return new Date(year, (month || 1) - 1, day || 1, hours || 0, minutes || 0);
   }
@@ -190,10 +188,7 @@ export function parseIsoDate(timestamp: string | Date): Date {
 
 const LOGICAL_DAY_CUTOFF_HOURS = 4;
 
-function getLogicalDate(date: Date | string = new Date(), cutoffHours: number = LOGICAL_DAY_CUTOFF_HOURS): Date {
-  const d = typeof date === 'string' ? parseIsoDate(date) : date;
-  return new Date(d.getTime() - cutoffHours * 3600 * 1000);
-}
+
 
 /**
  * Returns YYYY-MM-DD for the logical waking day of a timestamp
@@ -203,7 +198,12 @@ export function formatLogicalDate(
   timeZone?: string,
   cutoffHours: number = LOGICAL_DAY_CUTOFF_HOURS
 ): string {
-  return formatLocalDate(getLogicalDate(date, cutoffHours), timeZone);
+  // Wall-clock cutoff: 4 h of elapsed time is 3 or 5 h of clock time on a DST night
+  const d = typeof date === 'string' ? parseIsoDate(date) : date;
+  const localDate = formatLocalDate(d, timeZone);
+  if (getLocalHour(d, timeZone) >= cutoffHours) return localDate;
+  const [year, month, day] = localDate.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day - 1)).toISOString().slice(0, 10);
 }
 
 

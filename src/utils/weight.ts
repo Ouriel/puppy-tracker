@@ -4,7 +4,6 @@ import type {
   EffectiveWeightInfo,
   WeightProjectionResult,
 } from '../types';
-import { getPuppyAge } from './predictions';
 import { findBreed } from '../data/breedsCatalog';
 
 /** A weight event: an activity of type 'weight' with its weight. */
@@ -84,9 +83,9 @@ export type WalthamCategory = 'I' | 'II' | 'III' | 'IV' | 'V';
 export function getWalthamCategory(adultKg: number): WalthamCategory {
   if (adultKg < 6.5) return 'I';    // Toy / Mini (<6.5 kg)
   if (adultKg < 9.0) return 'II';   // Small (6.5 - 9.0 kg)
-  if (adultKg <= 16.0) return 'III'; // Medium (9.0 - 16.0 kg, e.g. Cocker Spaniel, Beagle)
-  if (adultKg <= 30.0) return 'IV';  // Medium-Large (16.0 - 30.0 kg)
-  return 'V';                        // Large (30.0 - 45.0 kg)
+  if (adultKg <= 15.0) return 'III'; // Medium (9.0 - 15.0 kg, e.g. Cocker Spaniel, Beagle)
+  if (adultKg <= 30.0) return 'IV';  // Medium-Large (15.0 - 30.0 kg)
+  return 'V';                        // Large (30.0 - 40.0 kg in Salt et al.; heavier dogs have no published curve and use this one)
 }
 
 /**
@@ -343,7 +342,7 @@ export function calculateProjectedAdultWeightRange(
     const impliedAdult = log.weightKg! / fraction;
     impliedAdults.push(impliedAdult);
 
-    // Exponential decay weighting with 30-day half-life:
+    // Exponential decay weighting with a 30-day time constant (half-life about 21 days):
     // Recent logs carry higher weight than very young 8-week logs
     const daysAgo = Math.max(0, (now - logTime) / (24 * 3600 * 1000));
     const weightFactor = Math.exp(-daysAgo / 30);
@@ -368,7 +367,7 @@ export function calculateProjectedAdultWeightRange(
   const blendedAdultKg = Math.round(((breedBaselineKg * (1 - empiricalWeight)) + (empiricalAdultKg * empiricalWeight)) * 10) / 10;
   const finalCategory = getWalthamCategory(blendedAdultKg);
 
-  // Bounded adult range (+/- 7% to 10%)
+  // Bounded adult range: ±11 % with one weigh-in, down to ±6 % from six
   const marginFactor = Math.max(0.06, 0.12 - (validLogs.length * 0.01));
   const minAdultKg = Math.round(blendedAdultKg * (1 - marginFactor) * 10) / 10;
   const maxAdultKg = Math.round(blendedAdultKg * (1 + marginFactor) * 10) / 10;
@@ -414,7 +413,6 @@ export function getEffectivePuppyWeight(
   targetDateISO: string = new Date().toISOString()
 ): EffectiveWeightInfo {
   const birthDate = profile?.birthDate || '2025-01-01';
-  const ageWeeks = getPuppyAge(birthDate, targetDateISO).weeks;
   const breed = profile?.breed || 'English Cocker Spaniel';
   const adultBaseline = getExpectedAdultWeight(breed, profile?.gender, profile?.expectedAdultWeightKg);
 
@@ -422,7 +420,7 @@ export function getEffectivePuppyWeight(
 
   // Before the first weigh-in: the breed curve at this age. Never the profile weight: legacy, an older dog's is a made-up 4.5 kg (a new dog has none).
   if (unifiedEntries.length === 0) {
-    const breedCurveKg = adultBaseline * getWalthamGrowthFraction(getWalthamCategory(adultBaseline), ageWeeks);
+    const breedCurveKg = adultBaseline * getWalthamGrowthFraction(getWalthamCategory(adultBaseline), getAgeInWeeks(birthDate, targetDateISO));
     return {
       lastLoggedWeight: undefined,
       lastLoggedTimestamp: undefined,
@@ -451,7 +449,10 @@ export function getEffectivePuppyWeight(
     };
   }
 
-  const estimatedCurrentWeight = estimateCurrentWeightFromLastLog(
+  // A last weigh-in before 4 weeks says nothing about the curve (a newborn is 1–3 % of its adult weight, the curve 6 %): the breed curve
+  const estimatedCurrentWeight = getAgeInWeeks(birthDate, lastLoggedTimestamp) < 4
+    ? Number((adultBaseline * getWalthamGrowthFraction(getWalthamCategory(adultBaseline), getAgeInWeeks(birthDate, targetDateISO))).toFixed(2))
+    : estimateCurrentWeightFromLastLog(
     lastLoggedWeight,
     getAgeInWeeks(birthDate, lastLoggedTimestamp),
     getAgeInWeeks(birthDate, targetDateISO),

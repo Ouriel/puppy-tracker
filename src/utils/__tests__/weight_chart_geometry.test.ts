@@ -169,3 +169,11 @@ describe('findNearestPoint: a tap picks the closest weigh-in in 2D', () => {
     expect(findNearestPoint([], 10, 10)).toBe(-1);
   });
 });
+
+it('a dog over 2 years: the full view has a month label in its last year', () => {
+  const geometry = buildWeightChartGeometry({
+    width: 360, weighIns: [{ id: 'w150', ageWeeks: 150, weightKg: 13, isUnlikely: false }], todayWeeks: 160,
+    category: 'III', bandAdultKg: 13, projection: { adultKg: 13, todayKg: 13 }, isZoomed: false,
+  });
+  expect(geometry.xTicks.at(-1)!.months * 4.345).toBeGreaterThan(160 - 52);
+});

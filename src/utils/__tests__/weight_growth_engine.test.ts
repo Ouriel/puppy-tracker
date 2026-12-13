@@ -202,10 +202,10 @@ describe('Canine Weight Prediction & WALTHAM Growth Engine', () => {
     const newChihuahua: PuppyProfile = { ...pistacheProfile, breed: 'Chihuahua', birthDate: '2026-06-25', weightKg: 4.5 };
 
     it('the current weight is the breed curve at its age, and there is no last weigh-in', () => {
-      // 12 weeks old: WALTHAM category I is at 50 % of the 2.5 kg female baseline
+      // 12 weeks and 10 hours old: WALTHAM category I is at 50 % of the 2.5 kg female baseline at 12 weeks, a little more by then
       expect(getEffectivePuppyWeight(newChihuahua, [], '2026-09-17T10:00:00.000Z')).toMatchObject({
         lastLoggedWeight: undefined,
-        estimatedCurrentWeight: 1.25,
+        estimatedCurrentWeight: 1.26,
         isEstimated: true,
       });
     });
@@ -419,5 +419,57 @@ describe('Canine Weight Prediction & WALTHAM Growth Engine', () => {
       expect(slopeJustBefore).toBeLessThan(0.001); // per week; the last secant as end slope would leave 0.0025–0.007
       expect(getWalthamAdultWeeks(category)).toBe(adultWeeks);
     });
+  });
+});
+
+describe('Weight edge cases (review 2026-12-13)', () => {
+  it('a last weigh-in before 4 weeks (a birth weight): today\'s estimate is the breed curve, not the birth weight moved along it', () => {
+    const cocker: PuppyProfile = { id: 'pup-1', name: 'Rex', breed: 'English Cocker Spaniel', birthDate: '2026-10-01', targetMealsPerDay: 3, dailyFoodGramGoal: 0, gender: 'female' };
+    const birthWeight: Activity = { id: 'birth', puppyId: 'pup-1', type: 'weight', timestamp: '2026-10-01T10:00:00.000Z', weightKg: 0.25, loggedBy: 'Sam' };
+    const effective = getEffectivePuppyWeight(cocker, [birthWeight], '2026-12-13T12:00:00.000Z');
+    expect(effective.lastLoggedWeight).toBe(0.25);
+    // The breed curve at 10,5 weeks (about 4,8 kg); the birth weight moved along the curve gave 1,53 kg
+    expect(effective.estimatedCurrentWeight).toBeGreaterThan(4);
+    expect(effective.isEstimated).toBe(true);
+  });
+
+  it('with no weigh-in, the estimate follows the age in days, not whole weeks', () => {
+    const cocker: PuppyProfile = { id: 'pup-1', name: 'Rex', breed: 'English Cocker Spaniel', birthDate: '2026-10-01', targetMealsPerDay: 3, dailyFoodGramGoal: 0, gender: 'female' };
+    const monday = getEffectivePuppyWeight(cocker, [], '2026-12-10T12:00:00.000Z').estimatedCurrentWeight;
+    const thursday = getEffectivePuppyWeight(cocker, [], '2026-12-13T12:00:00.000Z').estimatedCurrentWeight;
+    expect(thursday).toBeGreaterThan(monday);
+  });
+
+  it('blends 65 % empirical with 1–2 weigh-ins, 80 % with 3–5, 85 % from 6; the range is ±(12 − n) %, at least ±6 %', () => {
+    const birthDate = '2026-01-01';
+    const logs = (count: number) => Array.from({ length: count }, (_, index) => ({
+      timestamp: new Date(Date.parse(birthDate) + (10 + 2 * index) * 7 * 24 * 3600 * 1000).toISOString(),
+      weightKg: 14.6 * getWalthamGrowthFraction('III', 10 + 2 * index),
+    }));
+    const project = (count: number) => calculateProjectedAdultWeightRange('English Cocker Spaniel', logs(count), birthDate, 'female');
+    const one = project(1);
+    expect(one.maxAdultKg - one.minAdultKg).toBeCloseTo(one.projectedAdultKg * 0.22, 0);
+    const six = project(6);
+    expect(six.maxAdultKg - six.minAdultKg).toBeCloseTo(six.projectedAdultKg * 0.12, 0);
+    expect(project(8)).toEqual(six);
+  });
+
+  it('size categories follow Salt et al. 2017: under 6,5 kg I, to 9 II, to 15 III, to 30 IV, then V', () => {
+    expect([6.49, 6.5, 8.99, 9, 15, 15.01, 30, 30.01, 75].map(getWalthamCategory)).toEqual(['I', 'II', 'II', 'III', 'III', 'IV', 'IV', 'V', 'V']);
+  });
+
+  it('growth fraction: 6 % up to 2 weeks and before birth, 12 % at 4 weeks, 100 % from the adult age and for an unreadable age', () => {
+    expect([-3, 0, 2].map((weeks) => getWalthamGrowthFraction('III', weeks))).toEqual([0.06, 0.06, 0.06]);
+    expect(getWalthamGrowthFraction('III', 4)).toBe(0.12);
+    expect([52, 100, NaN].map((weeks) => getWalthamGrowthFraction('III', weeks))).toEqual([1, 1, 1]);
+  });
+
+  it('a weigh-in less than half a day old is today\'s weight; a weight event with no weight, or 0 kg, is no weigh-in', () => {
+    const cocker: PuppyProfile = { id: 'pup-1', name: 'Rex', breed: 'English Cocker Spaniel', birthDate: '2026-06-01', targetMealsPerDay: 3, dailyFoodGramGoal: 0, gender: 'female' };
+    const weighIn = (id: string, timestamp: string, weightKg?: number): Activity => ({ id, puppyId: 'pup-1', type: 'weight', timestamp, weightKg, loggedBy: 'Sam' });
+    expect(getEffectivePuppyWeight(cocker, [weighIn('w', '2026-09-01T08:00:00.000Z', 6)], '2026-09-01T19:00:00.000Z'))
+      .toMatchObject({ lastLoggedWeight: 6, estimatedCurrentWeight: 6, daysSinceLastLog: 0, isEstimated: false });
+    expect(getUnifiedWeightEntries([weighIn('none', '2026-09-01T08:00:00.000Z'), weighIn('zero', '2026-09-02T08:00:00.000Z', 0), weighIn('ok', '2026-09-03T08:00:00.000Z', 6)])
+      .map((entry) => entry.id)).toEqual(['ok']);
   });
 });

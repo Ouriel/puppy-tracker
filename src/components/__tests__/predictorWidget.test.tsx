@@ -110,7 +110,7 @@ describe('opened details on a phone leave out what the toggle line already says'
 });
 
 describe('vet lines on the stool alerts', () => {
-  const diarrhoeaEn = 'Keep water available. Call your vet if it lasts more than 24h, or now if there is blood, vomiting, tiredness, or the puppy is not fully vaccinated.';
+  const diarrhoeaEn = 'Keep water available. Call your vet if it lasts more than 24h, or now if there is blood, vomiting, tiredness, it stops eating or drinking, or the puppy is not fully vaccinated.';
   const hardStoolEn = 'Keep water available. Call your vet if there is no stool for 48h, or if there is straining or vomiting.';
   const poopAt11 = (stoolConsistency: Activity['stoolConsistency']) => [log('poop', '2026-09-15T11:00:00+02:00', { stoolConsistency })];
 
@@ -133,7 +133,7 @@ describe('vet lines on the stool alerts', () => {
     localStorage.setItem('puppace_lang_v1', 'fr');
     const diarrhoea = await renderCards(poopAt11('diarrhea'));
     expect(diarrhoea.textContent).toContain(
-      "Laisse de l'eau à disposition. Appelle le vétérinaire si cela dure plus de 24\u00a0h, ou tout de suite en cas de sang, de vomissements, de fatigue, ou si le chiot n'a pas tous ses vaccins."
+      "Laisse de l'eau à disposition. Appelle le vétérinaire si cela dure plus de 24\u00a0h, ou tout de suite en cas de sang, de vomissements, de fatigue, s'il ne mange ou ne boit plus, ou si le chiot n'a pas tous ses vaccins."
     );
     await act(async () => root?.unmount());
     const hardStool = await renderCards(poopAt11('hard'));

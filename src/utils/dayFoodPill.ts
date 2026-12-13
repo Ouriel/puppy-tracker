@@ -1,4 +1,5 @@
 import { formatGrams } from './weight';
+import { isDailyGramGoalMet } from './predictions';
 
 export interface DayFoodPill {
   text: string;
@@ -24,7 +25,8 @@ export function getDayFoodPill(
   if (!day.isToday) {
     return { text: showsGrams ? `${grams(day.totalFoodGrams)} · ${mealsCountText}` : mealsCountText, tone: 'neutral' };
   }
-  const isGoalReached = hasGramGoal ? day.totalFoodGrams >= day.dailyGoalGrams : day.mealsCount >= day.targetMealsCount;
+  // At 90 % of the grams, as on the meal card ('Daily goal reached')
+  const isGoalReached = hasGramGoal ? isDailyGramGoalMet(day.dailyGoalGrams, day.totalFoodGrams) : day.mealsCount >= day.targetMealsCount;
   const hasEaten = hasGramGoal ? day.totalFoodGrams > 0 : day.mealsCount > 0;
   return {
     text: hasGramGoal ? `${grams(day.totalFoodGrams)} / ${grams(day.dailyGoalGrams)}` : showsGrams ? grams(day.totalFoodGrams) : '',

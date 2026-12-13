@@ -55,19 +55,23 @@ function findVaccineProtocol(vaccineType: string) {
     const aliasLower = alias.toLowerCase();
     if (BRAND_ALIASES.has(aliasLower)) return false;
     if (aliasLower.length < 3) return containsWords(typeLower, aliasLower);
-    return typeLower.includes(aliasLower) || (typeLower.length >= 3 && aliasLower.includes(typeLower));
+    return typeLower.includes(aliasLower) || (typeLower.length >= 3 && /^[\p{L}\p{N}]+$/u.test(typeLower) && aliasLower.split(/[^\p{L}\p{N}]+/u).some((word) => word.startsWith(typeLower)));
   };
-  const saysL4 = containsWords(typeLower, 'l4') && !containsWords(typeLower, 'sans');
+  // 'L4' starting a word ('DHPPi/L4R'), an L right after the CHPPi stem ('CHPPiL4', 'DHPPiL'), or 'lepto'; never 'sans L4'
+  const saysL4 = /(^|[^\p{L}\p{N}])l4|(chppi|dhppi|dappi|chpp|dhpp|dapp)l|lepto/u.test(typeLower) && !containsWords(typeLower, 'sans');
   const bestPartialMatch = healthProtocols.vaccines
-    .filter((vaccine) => !(saysL4 && vaccine.id === 'chppi_sans_l4'))
+    .filter((vaccine) => !(saysL4 && (vaccine.id === 'chppi_sans_l4' || vaccine.id === 'vanguard_cpv')))
     .flatMap((vaccine) => (vaccine.aliases ?? []).filter(matchesPartially).map((alias) => ({ vaccine, aliasLength: alias.length })))
     .sort((first, second) => second.aliasLength - first.aliasLength)[0];
-  return (
+  const resolved = (
     healthProtocols.vaccines.find((vaccine) => vaccine.id === typeLower) ||
     healthProtocols.vaccines.find((vaccine) => vaccine.aliases && vaccine.aliases.some((alias) => alias.toLowerCase() === typeLower)) ||
     (typeLower.length >= 3 && healthProtocols.vaccines.find((vaccine) => containsWords(vaccine.name.toLowerCase(), typeLower))) ||
     bestPartialMatch?.vaccine
   );
+  return resolved?.id === 'chppi_l4' && !saysL4 && !BRAND_ALIASES.has(typeLower)
+    ? healthProtocols.vaccines.find((vaccine) => vaccine.id === 'chppi_sans_l4')
+    : resolved;
 }
 
 /** The same day N months later on the calendar (UTC dates, no clock change), capped at the month's last day: 31 Jan + 1 month = 28 Feb. */
@@ -85,15 +89,28 @@ export function addDays(isoDate: string, days: number): string {
 const PUPPY_SERIES_VACCINES = ['chppi_l4', 'chppi_sans_l4', 'vanguard_cpv'];
 
 /**
+ * Vaccines whose first dose starts a primary course of 2 doses 4 weeks apart (Nobivac L4 label; Pirodog: 3 to 4 weeks),
+ * with the vaccines that count as an earlier dose (CHPPi + L4 holds L4). Without an earlier dose: +4 weeks, then yearly.
+ */
+const PRIMARY_COURSE_VACCINES: Record<string, string[]> = {
+  l4: ['l4', 'chppi_l4'],
+  piroplasmose: ['piroplasmose'],
+};
+
+/**
  * Suggested booster date, from the dog's age on the injection day (owner decision 2026-10-14, French practice):
  * - CHPPi family: a puppy dose before 16 weeks -> +1 month; a dose from 16 weeks to before 6 months (calendar) -> the
  *   1st birthday; a dose at 6 months or later (e.g. the annual booster given early) is not a puppy dose (owner decision
  *   2026-10-15): CHPPi + L4 yearly (L4 drives it), viral-only (CHPPi sans L4, Vanguard CPV) every 3 years from 16 months.
+ * - L4 and Piroplasmose with no earlier dose in `earlierRecords`: +4 weeks, the primary course's 2nd dose.
  * - Other vaccines: their `defaultBoosterMonths` (12 when unknown).
  * With no birth date, a CHPPi-family dose gets +12 months.
  */
-export function calculateNextVaccineBooster(injectionDate: string, vaccineType: string, birthDate?: string): string {
+export function calculateNextVaccineBooster(injectionDate: string, vaccineType: string, birthDate?: string, earlierRecords: HealthStatusRecord[] = []): string {
   const matched = findVaccineProtocol(vaccineType);
+  const earlierDoseKeys = matched && PRIMARY_COURSE_VACCINES[matched.id];
+  const hasEarlierDose = earlierRecords.some((record) => record.type === 'vaccination' && record.date.slice(0, 10) < injectionDate.slice(0, 10) && earlierDoseKeys?.includes(getRenewalKey(record)));
+  if (earlierDoseKeys && !hasEarlierDose) return addDays(injectionDate, 28);
   if (!matched || !PUPPY_SERIES_VACCINES.includes(matched.id)) return addMonths(injectionDate, matched?.defaultBoosterMonths ?? 12);
 
   const ageOnInjectionDay = birthDate ? getPuppyAge(birthDate, injectionDate) : undefined;
@@ -131,8 +148,8 @@ function getRenewalKey(record: HealthStatusRecord): string {
 export type Protection = 'worms' | 'fleasTicks';
 
 /**
- * What a product renews, by its category. Advocate and Stronghold (`worms_fleas`) kill fleas but not ticks (to be confirmed
- * by the owner's vet): they renew the worm dose only, so a flea and tick reminder (Bravecto) stays.
+ * What a product renews, by its category. Advocate and Stronghold (`worms_fleas`) kill fleas but not ticks (neither label
+ * claims ticks): they renew the worm dose only, so a flea and tick reminder (Bravecto) stays.
  */
 const PROTECTIONS_BY_CATEGORY: Record<string, Protection[]> = {
   all_in_one: ['worms', 'fleasTicks'],
@@ -151,11 +168,16 @@ const TREATMENT_BY_CATEGORY: Record<string, Treatment> = {
   worms_fleas: 'wormsFleas',
 };
 
-/** The product list's entry for a stored or typed product name ('Milbemax Tab Chiot' is Milbemax), if any. */
+// Brands in an entry's name, not products: 'Biocanina pipette antipuces' is no Strantel
+const ANTIPARASITIC_BRANDS = new Set(['biocanina', 'clément thékan']);
+
+/** The product list's entry for a stored or typed product name ('Milbemax Tab Chiot' is Milbemax, 'Milprazon' one of its products), if any. */
 function findAntiparasitic(productName: string) {
   const nameLower = productName.toLowerCase();
   return healthProtocols.antiparasitics.find((protocol) =>
     nameLower.includes(protocol.name.toLowerCase()) || nameLower.includes(protocol.id)
+    || protocol.name.replace(/\s*\(.*?\)/g, '').split(' / ').map((part) => part.trim().toLowerCase())
+      .some((part) => !ANTIPARASITIC_BRANDS.has(part) && nameLower.includes(part))
   );
 }
 

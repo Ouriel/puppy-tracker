@@ -105,7 +105,7 @@ export function buildWeightChartGeometry(input: WeightChartInput) {
   // From the right: the last label carries the unit (end-anchored near the edge); a label that would come within 6 px of
   // the next one is left out, so an older dog's crowded months never run together
   const xTicks: Array<{ months: number; x: number; anchor: 'middle' | 'end'; labelLeft: number }> = [];
-  (isZoomed ? [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 18, 24] : [2, 3, 4, 6, 9, 12, 15, 18, 24])
+  (isZoomed ? [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 18, 24] : [2, 3, 4, 6, 9, 12, 15, 18, 24, 36, 48, 60, 72, 84, 96, 120, 144, 168])
     .filter((months) => months * WEEKS_PER_MONTH >= startWeeks && months * WEEKS_PER_MONTH <= endWeeks)
     .reverse()
     .forEach((months) => {
@@ -195,6 +195,8 @@ export function getWeightChartModel(activities: Activity[], profile: PuppyProfil
     effective: getEffectivePuppyWeight(profile, activities),
     pace: getMeasuredPace(trusted),
     bandAdultKg: getKnownAdultWeight(profile),
+    // A breed the app does not know, no adult weight typed and no weigh-in from 4 weeks: the adult figure would be a made-up 13 kg
+    isAdultMadeUp: getKnownAdultWeight(profile) === null && !trusted.some((entry) => getAgeInWeeks(profile.birthDate, entry.timestamp) >= 4),
     category: getWalthamCategory(getExpectedAdultWeight(profile.breed, profile.gender, profile.expectedAdultWeightKg)),
     todayWeeks: getAgeInWeeks(profile.birthDate),
   };
