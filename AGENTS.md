@@ -125,7 +125,8 @@ PupPace — Smart Household Puppy Activity Tracker & Potty Predictor. React 19 +
 
 ### Dependencies
 
-- `overrides` in `package.json` forces `undici` `^6.29.1` under `@vercel/node`, which pins 5.28.4 (3 security alerts, fixed in 6.29.1). The app imports only types from `@vercel/node` and Vercel builds the functions with its own runtime, so the forced version runs only in `vercel dev`. Remove the override once `@vercel/node` depends on `undici` 6.29.1 or later: kept longer, it would hold a newer `undici` back.
+- `@vercel/node` is not installed: the API imports `VercelRequest` and `VercelResponse` from `api/_vercel.ts`, a copy of its types (Vercel builds the functions with its own runtime). The package only brought types, plus `tar`, `path-to-regexp`, `undici` 5 and `ajv` versions with open security alerts. If its helpers change (`send`, `json`, `status`, `redirect`, `query`, `cookies`, `body`), update that file.
+- `npm audit` still reports `glob` and `minimatch` under `vite-plugin-pwa` → `workbox-build`: build time only, nothing shipped to users. `npm audit fix --force` would downgrade `vite-plugin-pwa` to 1.x; wait for a `workbox-build` release instead.
 
 ### Sync with TipsyTap
 
