@@ -797,7 +797,6 @@ export function predictNextPee(
   let mode: ScheduleMode = 'daytime_baseline';
   let reason = '';
   let baselineExpectedAt = standardExpectedAt;
-  let bedtimeWalk: Date | undefined;
   const wakeH = Math.floor(sleepSchedule.wakeupHour);
   const wakeM = Math.round((sleepSchedule.wakeupHour - wakeH) * 60);
   const wakeupStr = sleepSchedule.wakeupStr || `${String(wakeH).padStart(2, '0')}:${String(wakeM).padStart(2, '0')}`;
@@ -843,16 +842,11 @@ export function predictNextPee(
     reason = `First pee of the day (~${wakeupStr})`;
   } else {
     mode = 'daytime_baseline';
-    const bedtime = getRelevantBedtime(now, sleepSchedule, tz);
     if (isDeepNight && !preservePreBedWithoutMeal) {
       nextExpectedAt = nightTarget;
       reason = nightReason;
-    } else if (preservePreBedWithoutMeal && lastPeeTime < bedtime.getTime() && standardExpectedAt.getTime() > bedtime.getTime()) {
-      // Due after bedtime: the last walk before bed (vets: a last potty break right before sleep), not a time nobody is up.
-      // A walk running late is due now (amber, see the urgency below) until the usual gap runs out: the dog can still wait
-      nextExpectedAt = now < standardExpectedAt ? (bedtimeWalk = new Date(Math.max(bedtime.getTime(), now.getTime()))) : standardExpectedAt;
-      reason = `Before bed (~${formatLocalTime(bedtime, tz)})`;
     } else {
+      // The time the dog can hold: last pee + its interval, after bedtime too (owner, 2026-12-13: no bedtime target)
       nextExpectedAt = standardExpectedAt;
       reason = learnedPee.isLearned
         ? `Learned average: ~${formatMinutesToXhXX(learnedPee.intervalMins)} bladder interval`
@@ -870,8 +864,8 @@ export function predictNextPee(
   const diffMins = (nextExpectedAt.getTime() - now.getTime()) / 60000;
   let urgency: 'safe' | 'soon' | 'overdue' = 'safe';
   // Night targets (morning outing, young-puppy mid-night break) show soon in their last 20 min, never overdue,
-  // at night and for an evening pee due in the deep night alike; so does a late walk before bed
-  if (diffMins <= 0 && nextExpectedAt !== nightTarget && nextExpectedAt !== bedtimeWalk) urgency = 'overdue';
+  // at night and for an evening pee due in the deep night alike
+  if (diffMins <= 0 && nextExpectedAt !== nightTarget) urgency = 'overdue';
   else if (diffMins <= 20) urgency = 'soon';
 
   const deltaMins = mode === 'post_meal_override' ? learnedPostMealPee.deltaMins : learnedPee.deltaMins;
