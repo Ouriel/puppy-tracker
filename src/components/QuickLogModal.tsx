@@ -5,7 +5,7 @@ import { PoopIcon } from './common/PoopIcon';
 import { Modal } from '@heroui/react';
 import { useI18n } from '../i18n';
 import { getLocalDatetimeString } from '../utils/date';
-import { buildQuickLogActivity, validateQuickLogForm, type QuickLogFormError } from '../utils/activityPayloads';
+import { buildQuickLogActivity, getQuickLogFormErrors, type QuickLogFormError } from '../utils/activityPayloads';
 import type { GrowthProfile, UnifiedWeightEntry } from '../utils/weight';
 import { WeightHint } from './common/WeightHint';
 import { holdUpdate } from '../registerServiceWorker';
@@ -39,6 +39,14 @@ interface QuickLogModalProps {
 const toInputText = (value?: number) => (value ? String(value) : '');
 
 const inputErrorClass = 'mt-1.5 text-xs font-semibold text-red-400';
+
+// The box of each field the form checks: Save moves the focus to the first one wrong
+const FIELD_INPUT_IDS: Record<QuickLogFormError['field'], string> = {
+  quantityGrams: 'quicklog-quantity-grams',
+  weightKg: 'quicklog-weight-kg',
+  medicationName: 'quicklog-medication-name',
+  timestamp: 'quicklog-timestamp',
+};
 
 export const QuickLogModal: React.FC<QuickLogModalProps> = ({
   isOpen,
@@ -81,7 +89,7 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
     activityToEdit?.medicationName || ''
   );
   const [notes, setNotes] = useState<string>(activityToEdit?.notes || '');
-  const [formError, setFormError] = useState<QuickLogFormError | null>(null);
+  const [formErrors, setFormErrors] = useState<QuickLogFormError[]>([]);
   const [isSaving, setIsSaving] = useState(false);
   const [isSaveFailed, setIsSaveFailed] = useState(false);
   const [clientId] = useState(() => `act-${crypto.randomUUID()}`);
@@ -107,10 +115,13 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
       medicationName,
       dailyFoodGramGoal,
     };
-    // Checked before closing: once closed, a value the server refuses is lost.
-    const error = validateQuickLogForm(form);
-    setFormError(error);
-    if (error) return;
+    // Checked before closing: once closed, a value the server refuses is lost. Every error shows at once.
+    const errors = getQuickLogFormErrors(form);
+    setFormErrors(errors);
+    if (errors.length > 0) {
+      document.getElementById(FIELD_INPUT_IDS[errors[0].field])?.focus();
+      return;
+    }
 
     setIsSaving(true);
     setIsSaveFailed(false);
@@ -125,8 +136,12 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
     else setIsSaveFailed(true);
   };
 
-  const errorFor = (field: QuickLogFormError['field']) =>
-    formError?.field === field ? t.potty[formError.messageKey] : null;
+  const errorFor = (field: QuickLogFormError['field']) => {
+    const error = formErrors.find((item) => item.field === field);
+    return error ? t.potty[error.messageKey] : null;
+  };
+  // A box being corrected drops its own error; the others stay until Save checks again
+  const clearError = (field: QuickLogFormError['field']) => setFormErrors((previous) => previous.filter((error) => error.field !== field));
   const gramsError = errorFor('quantityGrams');
   const weightError = errorFor('weightKg');
   const medicationError = errorFor('medicationName');
@@ -345,14 +360,14 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
                       id="quicklog-quantity-grams"
                       type="text"
                       inputMode="decimal"
-                      className="w-full bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500 transition-colors"
+                      className="w-full bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-3.5 py-2.5 text-sm focus:border-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-400 outline-hidden transition-colors"
                       value={quantityGrams}
                       aria-invalid={gramsError ? true : undefined}
                       aria-describedby={gramsError ? 'quicklog-quantity-grams-error' : undefined}
                       onFocus={(event) => event.target.select()}
                       onChange={(event) => {
                         setQuantityGrams(event.target.value);
-                        setFormError(null);
+                        clearError('quantityGrams');
                       }}
                     />
                     {gramsError && <p id="quicklog-quantity-grams-error" role="alert" className={inputErrorClass}>{gramsError}</p>}
@@ -369,14 +384,14 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
                       id="quicklog-weight-kg"
                       type="text"
                       inputMode="decimal"
-                      className="w-full bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500 transition-colors"
+                      className="w-full bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-3.5 py-2.5 text-sm focus:border-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-400 outline-hidden transition-colors"
                       value={weightKg}
                       aria-invalid={weightError ? true : undefined}
                       aria-describedby={weightError ? 'quicklog-weight-kg-error' : undefined}
                       onFocus={(event) => event.target.select()}
                       onChange={(event) => {
                         setWeightKg(event.target.value);
-                        setFormError(null);
+                        clearError('weightKg');
                       }}
                     />
                     {weightError && <p id="quicklog-weight-kg-error" role="alert" className={inputErrorClass}>{weightError}</p>}
@@ -394,13 +409,13 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
                       id="quicklog-medication-name"
                       type="text"
                       maxLength={80}
-                      className="w-full bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:border-indigo-500 transition-colors"
+                      className="w-full bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-3.5 py-2.5 text-sm focus:border-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-400 outline-hidden transition-colors"
                       value={medicationName}
                       aria-invalid={medicationError ? true : undefined}
                       aria-describedby={medicationError ? 'quicklog-medication-name-error' : undefined}
                       onChange={(event) => {
                         setMedicationName(event.target.value);
-                        setFormError(null);
+                        clearError('medicationName');
                       }}
                     />
                     {medicationError && <p id="quicklog-medication-name-error" role="alert" className={inputErrorClass}>{medicationError}</p>}
@@ -427,13 +442,13 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
                   <input
                     id="quicklog-timestamp"
                     type="datetime-local"
-                    className="w-full bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-indigo-500 transition-colors cursor-pointer hover:bg-slate-900"
+                    className="w-full bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-3.5 py-2.5 text-xs focus:border-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-400 outline-hidden transition-colors cursor-pointer hover:bg-slate-900"
                     value={timestamp}
                     aria-invalid={timestampError ? true : undefined}
                     aria-describedby={timestampError ? 'quicklog-timestamp-error' : undefined}
                     onChange={(event) => {
                       setTimestamp(event.target.value);
-                      setFormError(null);
+                      clearError('timestamp');
                     }}
                   />
                   {timestampError && <p id="quicklog-timestamp-error" role="alert" className={inputErrorClass}>{timestampError}</p>}
@@ -449,7 +464,7 @@ export const QuickLogModal: React.FC<QuickLogModalProps> = ({
                     id="quicklog-notes"
                     type="text"
                     maxLength={2000}
-                    className="w-full bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-indigo-500 transition-colors"
+                    className="w-full bg-slate-950 border border-slate-800 text-slate-100 rounded-xl px-3.5 py-2.5 text-xs focus:border-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-400 outline-hidden transition-colors"
                     placeholder={t.potty.notesPlaceholder}
                     value={notes}
                     onChange={(event) => setNotes(event.target.value)}

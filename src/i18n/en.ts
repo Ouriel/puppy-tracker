@@ -57,6 +57,19 @@ export const en = {
     noActivityLogs: 'No activities logged yet.',
     noLogsInDays: 'No activities in the last {days} days.',
     offlineDataFrom: 'Offline, data from {time}',
+    offlineNoData: 'Offline',
+    // The dashboard did not answer (not offline): the bottom line, with or without logs kept on the phone
+    loadFailedDataFrom: "Couldn't load, data from {time}",
+    loadFailed: "Couldn't load the data",
+    // No dog kept on the phone and the dashboard did not answer: whether there is a dog is unknown
+    loadErrorTitle: "Couldn't load your dogs",
+    loadErrorSubtitle: 'Check your connection, then try again.',
+    // The dog's logs are not here yet (a load that failed, a dog switch): never "no activities"
+    logsNotLoaded: 'Activities not loaded yet.',
+    // The ± pill, for screen readers: 'give or take 45 minutes'
+    margin: 'give or take {time}',
+    // More meals than the day's target: '3 meals, goal 2' (never '3/2', read as a fraction)
+    mealsOverGoal: '{count} meals, goal {goal}',
     // The status bar's count: one line at 320 px, beside Retry and Discard
     unsentLogs: { one: '{count} not sent', other: '{count} not sent' },
     discardUnsentTitle: { one: 'Discard {count} activity not sent?', other: 'Discard {count} activities not sent?' },
@@ -74,8 +87,9 @@ export const en = {
     welcomeTitle: 'Welcome to PupPace',
     welcomeSubtitle: 'Track your puppy\'s habits and predict potty times',
     registerDog: 'Add a dog',
-    showingLogs: 'Showing last {days} days ({total} total)',
-    showingAllLogs: 'Showing all activities ({total} total)',
+    // The logs on this phone, which may go back further than the days shown
+    showingLogs: { one: 'Showing last {days} days ({count} loaded)', other: 'Showing last {days} days ({count} loaded)' },
+    showingAllLogs: { one: 'Showing all activities ({count} loaded)', other: 'Showing all activities ({count} loaded)' },
     loading: 'Loading…',
     loadingEarlier: 'Loading…',
     loadEarlier: 'Load past {days} days',
@@ -150,7 +164,8 @@ export const en = {
     saveChanges: 'Save',
     stoolConsistencyPrefix: 'Stool',
     deleteActivityTitle: 'Delete activity',
-    deleteActivityMessage: "Delete this activity? This can't be undone.",
+    // {item} names the row, as its button does: 'meal 11:00'
+    deleteActivityMessage: "Delete {item}? This can't be undone.",
   },
   units: {
     cups: 'cups',
@@ -209,6 +224,8 @@ export const en = {
     estAdult: 'Est. adult',
     lastLogged: 'Last weigh-in',
     noLogsYet: 'No weigh-in yet',
+    // The dog's logs are not here yet: the weight and routine tiles say so instead of presenting a new dog
+    notLoaded: 'Data not loaded yet',
     assumedCurrent: 'Assumed current',
     dailyGain: '{grams} g/day',
     ageInWeeks: '({weeks} wk)',

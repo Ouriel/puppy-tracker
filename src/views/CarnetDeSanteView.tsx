@@ -228,7 +228,7 @@ export const CarnetDeSanteView: React.FC<CarnetDeSanteViewProps> = ({
       </div>
 
       {/* The heading, then one identity line: name · sex · breed · age today */}
-      <PageHeader icon={Syringe} iconClassName="from-teal-500 to-emerald-600" title={t.nav.carnetDeSante} subtitle={identity} />
+      <PageHeader level={1} icon={Syringe} iconClassName="from-teal-500 to-emerald-600" title={t.nav.carnetDeSante} subtitle={identity} />
 
       {recordsState === 'loading' ? (
         <div aria-busy="true" className="space-y-4 sm:space-y-6">
@@ -244,7 +244,7 @@ export const CarnetDeSanteView: React.FC<CarnetDeSanteViewProps> = ({
           {/* What is due, first: the dashboard card shows the same list */}
           <Card className="bg-slate-900 border border-slate-800 text-slate-100 shadow-xl">
             <Card.Content className="p-4 sm:p-6">
-              <HealthDueList records={puppyRecords} dogName={activePuppy.name} onDone={handleDone} />
+              <HealthDueList records={puppyRecords} dogName={activePuppy.name} onDone={handleDone} headingLevel={2} />
             </Card.Content>
           </Card>
 

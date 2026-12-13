@@ -16,8 +16,9 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, 
       <Modal.Backdrop>
         <Modal.Container size="lg" scroll="inside">
           <Modal.Dialog className="bg-slate-900 border border-slate-800 text-slate-100 shadow-2xl">
-            <Modal.CloseTrigger aria-label={t.privacy.close} />
-            <Modal.Header>
+            <Modal.CloseTrigger className="min-h-11 min-w-11 top-2 end-2" aria-label={t.privacy.close} />
+            {/* Clear of the 44 px close button in the corner */}
+            <Modal.Header className="pe-12">
               <Modal.Heading className="flex items-center gap-2 text-indigo-400">
                 <Shield className="w-5 h-5" />
                 <span>{t.privacy.title}</span>
@@ -30,34 +31,34 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, 
               </div>
 
               <section className="space-y-1">
-                <h4 className="font-bold text-slate-100 text-sm flex items-center gap-1.5">
+                <h3 className="font-bold text-slate-100 text-sm flex items-center gap-1.5">
                   <CheckCircle className="w-3.5 h-3.5 text-emerald-400" />
                   <span>1. {t.privacy.section1Title}</span>
-                </h4>
+                </h3>
                 <p>{t.privacy.section1Desc}</p>
               </section>
 
               <section className="space-y-1">
-                <h4 className="font-bold text-slate-100 text-sm flex items-center gap-1.5">
+                <h3 className="font-bold text-slate-100 text-sm flex items-center gap-1.5">
                   <CheckCircle className="w-3.5 h-3.5 text-emerald-400" />
                   <span>2. {t.privacy.section2Title}</span>
-                </h4>
+                </h3>
                 <p>{t.privacy.section2Desc}</p>
               </section>
 
               <section className="space-y-1">
-                <h4 className="font-bold text-slate-100 text-sm flex items-center gap-1.5">
+                <h3 className="font-bold text-slate-100 text-sm flex items-center gap-1.5">
                   <CheckCircle className="w-3.5 h-3.5 text-emerald-400" />
                   <span>3. {t.privacy.section3Title}</span>
-                </h4>
+                </h3>
                 <p>{t.privacy.section3Desc}</p>
               </section>
 
               <section className="space-y-1">
-                <h4 className="font-bold text-slate-100 text-sm flex items-center gap-1.5">
+                <h3 className="font-bold text-slate-100 text-sm flex items-center gap-1.5">
                   <CheckCircle className="w-3.5 h-3.5 text-emerald-400" />
                   <span>4. {t.privacy.section4Title}</span>
-                </h4>
+                </h3>
                 <p>{t.privacy.section4Desc}</p>
               </section>
 
@@ -71,6 +72,7 @@ export const PrivacyPolicyModal: React.FC<PrivacyPolicyModalProps> = ({ isOpen, 
                 variant="primary"
                 onPress={onClose}
                 size="sm"
+                className="min-h-11"
               >
                 {t.privacy.close}
               </Button>

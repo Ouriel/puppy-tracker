@@ -30,6 +30,8 @@ interface ActivityTimelineProps {
   isLoadingMore?: boolean;
   hasMoreRemote?: boolean;
   referenceTime?: Date;
+  /** The dog's logs are not here (a load that failed, a dog switch): no count and no "no activities", which would present it as new. */
+  isHistoryUnknown?: boolean;
 }
 
 interface DayGroup {
@@ -84,10 +86,12 @@ export const ActivityTimeline: React.FC<ActivityTimelineProps> = React.memo(({
   isLoadingMore = false,
   hasMoreRemote = true,
   referenceTime,
+  isHistoryUnknown = false,
 }) => {
   const { t, lang } = useI18n();
   const [editingActivity, setEditingActivity] = useState<Activity | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState<{ id: string; type: string } | null>(null);
+  // The row to delete and its name for the question ('meal 11:00'); kept once closed, so the closing dialog still names it
+  const [confirmDelete, setConfirmDelete] = useState<{ id: string; name: string; isOpen: boolean } | null>(null);
   const [daysLimit, setDaysLimit] = useState<number>(7);
   const [isExportMenuOpen, setIsExportMenuOpen] = useState<boolean>(false);
   // Today's logical day opens by itself (set below); the others wait for a tap or "Expand all"
@@ -283,20 +287,23 @@ export const ActivityTimeline: React.FC<ActivityTimelineProps> = React.memo(({
         <div className="flex items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-extrabold text-slate-100 flex items-center gap-2">
-              <span>{t.dashboard.activityFeed} ({visibleActivities.length})</span>
+              <span>{isHistoryUnknown ? t.dashboard.activityFeed : `${t.dashboard.activityFeed} (${visibleActivities.length})`}</span>
             </h2>
             <p className="text-xs text-slate-400">
-              {daysLimit === Infinity
-                ? t.dashboard.showingAllLogs.replace('{total}', String(sortedCoreActivities.length))
-                : t.dashboard.showingLogs.replace('{days}', String(daysLimit)).replace('{total}', String(sortedCoreActivities.length))}
+              {isHistoryUnknown
+                ? t.dashboard.logsNotLoaded
+                : daysLimit === Infinity
+                  ? formatCount(t.dashboard.showingAllLogs, sortedCoreActivities.length, lang)
+                  : formatCount(t.dashboard.showingLogs, sortedCoreActivities.length, lang).replace('{days}', String(daysLimit))}
             </p>
           </div>
 
-          {/* Action Toolbar: Export Dropdown & Expand/Collapse All */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Action Toolbar: Export Dropdown & Expand/Collapse All. The menu hangs from the toolbar's right edge, not the
+              export button's: from the button it reached past the screen's left edge at 320 px */}
+          <div className="relative flex items-center gap-2 shrink-0">
             {/* Unified Export ▾ Dropdown */}
             {hasLogsToExport && (
-              <div className="relative inline-block text-left" ref={exportMenuRef}>
+              <div className="inline-block text-left" ref={exportMenuRef}>
                 <button
                   type="button"
                   onClick={() => setIsExportMenuOpen((previous) => !previous)}
@@ -372,10 +379,13 @@ export const ActivityTimeline: React.FC<ActivityTimelineProps> = React.memo(({
         {/* Day-by-day Accordion List */}
         {dayGroups.length === 0 ? (
           <div className="text-center py-10 text-slate-400 bg-slate-950/60 rounded-xl border border-dashed border-slate-800 space-y-1">
-            {/* Older logs may exist before the days shown: say the days are empty, not that nothing was ever logged */}
-            <p className="text-sm font-semibold">
-              {daysLimit === Infinity ? t.dashboard.noActivityLogs : t.dashboard.noLogsInDays.replace('{days}', String(daysLimit))}
-            </p>
+            {/* Older logs may exist before the days shown: say the days are empty, not that nothing was ever logged.
+                Logs not loaded: the line above says so, so nothing claims the days are empty */}
+            {!isHistoryUnknown && (
+              <p className="text-sm font-semibold">
+                {daysLimit === Infinity ? t.dashboard.noActivityLogs : t.dashboard.noLogsInDays.replace('{days}', String(daysLimit))}
+              </p>
+            )}
             <p className="text-xs text-slate-400">{t.dashboard.tapLogEvent}</p>
           </div>
         ) : (
@@ -650,7 +660,7 @@ export const ActivityTimeline: React.FC<ActivityTimelineProps> = React.memo(({
 
                                       <button
                                         type="button"
-                                        onClick={() => setConfirmDelete({ id: item.id, type: 'activity' })}
+                                        onClick={() => setConfirmDelete({ id: item.id, name: rowName, isOpen: true })}
                                         aria-label={t.common.deleteItem.replace('{item}', rowName)}
                                         className="p-1.5 sm:p-2 min-h-11 min-w-11 flex items-center justify-center text-slate-400 hover:text-red-400 hover:bg-slate-800 rounded-lg border border-slate-800 bg-slate-950 transition-colors"
                                       >
@@ -673,7 +683,7 @@ export const ActivityTimeline: React.FC<ActivityTimelineProps> = React.memo(({
         )}
 
         {/* Load More Button for earlier logs, also under an empty feed (back after a week away) */}
-        {hasMorePriorLogs && (
+        {hasMorePriorLogs && !isHistoryUnknown && (
           <div className="pt-2 text-center">
             <Button
               variant="outline"
@@ -711,13 +721,13 @@ export const ActivityTimeline: React.FC<ActivityTimelineProps> = React.memo(({
         )}
 
         <ConfirmationModal
-          isOpen={!!confirmDelete}
-          onClose={() => setConfirmDelete(null)}
+          isOpen={!!confirmDelete?.isOpen}
+          onClose={() => setConfirmDelete((previous) => previous && { ...previous, isOpen: false })}
           onConfirm={() => {
             if (confirmDelete) onDeleteActivity(confirmDelete.id);
           }}
           title={t.potty.deleteActivityTitle}
-          message={t.potty.deleteActivityMessage}
+          message={t.potty.deleteActivityMessage.replace('{item}', confirmDelete?.name ?? '')}
         />
       </Card.Content>
     </Card>

@@ -116,7 +116,7 @@ const weightRows = () => [...document.querySelectorAll<HTMLTableRowElement>('tbo
 /** The row of the weigh-in on that day (each fixture weigh-in has a day of its own). */
 const rowOn = (date: string) => weightRows().find((row) => row.cells[0].firstElementChild!.textContent === formatShortDate(`${date}T12:00:00`, 'en'))!;
 /** The count in the weight card's title, "Weight (11)". */
-const weighInCount = () => Number([...document.querySelectorAll('h3')].find((heading) => heading.textContent!.startsWith(en.weightChart.title))!.textContent!.match(/\((\d+)\)$/)?.[1]);
+const weighInCount = () => Number([...document.querySelectorAll('h2, h3')].find((heading) => heading.textContent!.startsWith(en.weightChart.title))!.textContent!.match(/\((\d+)\)$/)?.[1]);
 const posts = (path: string) => requests.filter((request) => request.method === 'POST' && request.url.startsWith(path));
 
 async function setValue(input: HTMLInputElement, value: string) {
@@ -134,7 +134,7 @@ async function click(element: HTMLElement) {
 
 const buttonWithText = (text: string) => [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent!.trim() === text)!;
 /** The text of the dashboard card's "To do" list (the passport opens on the same list). */
-const toDoText = () => [...document.querySelectorAll('h3')].find((heading) => heading.textContent === en.health.toDo)!.closest('section')!.textContent;
+const toDoText = () => [...document.querySelectorAll('h2, h3')].find((heading) => heading.textContent === en.health.toDo)!.closest('section')!.textContent;
 
 beforeAll(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -290,7 +290,7 @@ describe('Weight timeline (Phase 5c, prod-shaped)', () => {
     await click(buttonWithText(en.potty.weight));
     const weightBox = document.getElementById('quicklog-weight-kg') as HTMLInputElement;
     expect(weightBox.value).toBe('');
-    expect(weightBox.parentElement!.textContent).toContain('Last weigh-in: 10.1\u00a0kg on 09/25');
+    expect(weightBox.parentElement!.textContent).toContain('Last weigh-in: 10.1\u00a0kg on Sep 25');
   });
 
   it('no dog chosen yet on this device: the dashboard sends every dog\'s weigh-ins, the timeline shows the selected dog\'s only', async () => {
@@ -396,7 +396,7 @@ describe.each([
     const box = await openAddForm();
 
     expect(box.value).toBe('');
-    expect(box.parentElement!.textContent).toContain('Last weigh-in: 10.1\u00a0kg on 09/25');
+    expect(box.parentElement!.textContent).toContain('Last weigh-in: 10.1\u00a0kg on Sep 25');
   });
 
   it('left empty, saves the record and no weight event', async () => {

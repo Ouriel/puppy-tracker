@@ -372,6 +372,7 @@ export const PuppiesView: React.FC<PuppiesViewProps> = ({
                 <Button
                   variant="tertiary"
                   onPress={resetForm}
+                  className="min-h-11"
                 >
                   {t.potty.cancel}
                 </Button>
@@ -379,6 +380,7 @@ export const PuppiesView: React.FC<PuppiesViewProps> = ({
                   type="submit"
                   variant="primary"
                   isDisabled={isSaving}
+                  className="min-h-11"
                 >
                   {t.puppies.savePuppyProfile}
                 </Button>

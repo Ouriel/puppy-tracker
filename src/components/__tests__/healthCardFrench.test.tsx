@@ -59,7 +59,7 @@ const renderCard = (healthRecords: HealthRecord[]) =>
 /** The card's "À faire" lines: name, next date and status. */
 // Each line's text, without the "Fait" button that ends it
 const dueLines = (container: HTMLElement) =>
-  [...[...container.querySelectorAll('h3')].find((heading) => heading.textContent === fr.health.toDo)!.closest('section')!.querySelectorAll('li')]
+  [...[...container.querySelectorAll('h2, h3')].find((heading) => heading.textContent === fr.health.toDo)!.closest('section')!.querySelectorAll('li')]
     .map((line) => line.textContent!.replace(new RegExp(`${fr.health.markDone}$`), ''));
 
 // Carnet review 2026-10-16 (C6): the card lists every open next date, overdue first, like the passport
@@ -293,12 +293,15 @@ describe('weight card units (backlog item 3)', () => {
 });
 
 describe('status chips on the dark cards (accessibility)', () => {
-  it('each chip text is light enough to read, and the overdue chip pulses only for viewers who allow motion', async () => {
+  it('each chip text is light enough to read, and the overdue chip\'s sign pulses only for viewers who allow motion, never its text', async () => {
     const container = await renderPassport(passportRecords);
-    const chipClasses = (label: string) => [...container.querySelectorAll('.chip')].find((chip) => chip.textContent === label)!.className.split(/\s+/);
+    const chip = (label: string) => [...container.querySelectorAll('.chip')].find((item) => item.textContent === label)!;
+    const chipClasses = (label: string) => chip(label).className.split(/\s+/);
 
-    expect(chipClasses(fr.potty.overdue)).toEqual(expect.arrayContaining(['text-rose-300', 'motion-safe:animate-pulse']));
-    expect(chipClasses(fr.potty.overdue)).not.toContain('animate-pulse');
+    expect(chipClasses(fr.potty.overdue)).toContain('text-rose-300');
+    // A pulsing chip dimmed its text to 4:1 at the faint end
+    expect(chipClasses(fr.potty.overdue).some((name) => name.includes('animate-pulse'))).toBe(false);
+    expect(chip(fr.potty.overdue).querySelector('svg')!.getAttribute('class')!.split(/\s+/)).toContain('motion-safe:animate-pulse');
     expect(chipClasses(fr.potty.dueSoon)).toContain('text-amber-300');
     expect(chipClasses(fr.health.statusUpToDate)).toContain('text-emerald-300');
   });
@@ -353,9 +356,10 @@ describe('health card leftovers, in French', () => {
 });
 
 // AGENTS.md: labels stay short enough for a 320 px phone. Measured there (review 2026-10-16): 'Petit-déjeuner', 'Déjeuner'
-// and 'Accident intérieur' were cut, 'Dernier enregistrement' overflowed its tile.
+// and 'Accident intérieur' were cut, 'Dernier enregistrement' overflowed its tile. The meal names now wrap instead of being
+// cut, and use the meal card's words ('Petit-déjeuner (~07:30, repas 1 sur 2)'), not times of day.
 describe('French labels in narrow tiles', () => {
-  it('meal tiles read "Matin", "Midi", "Goûter", "Soir", and the weight tile "Dernière pesée"', async () => {
+  it('meal tiles read "Petit-déjeuner", "Déjeuner", "Goûter", "Dîner", wrapped rather than cut, and the weight tile "Dernière pesée"', async () => {
     const fourMeals = { ...puppy, targetMealsPerDay: 4 };
     const container = await render(
       <DogHealthSummary profile={fourMeals} activities={[]} healthRecords={[]} onOpenHealthPassport={vi.fn()}
@@ -364,8 +368,11 @@ describe('French labels in narrow tiles', () => {
     );
     const leaves = [...container.querySelectorAll('div, span')].filter((element) => !element.children.length).map((element) => element.textContent);
 
-    expect(leaves).toEqual(expect.arrayContaining(['Matin', 'Midi', 'Goûter', 'Soir', 'Dernière pesée']));
-    expect(container.textContent).not.toMatch(/Petit-déjeuner|Déjeuner|Dîner|Dernier enregistrement/);
+    expect(leaves).toEqual(expect.arrayContaining(['Petit-déjeuner', 'Déjeuner', 'Goûter', 'Dîner', 'Dernière pesée']));
+    expect(container.textContent).not.toMatch(/Matin|Midi|Soir|Dernier enregistrement/);
+    const breakfastTile = container.querySelector('[title="Petit-déjeuner"]')!;
+    expect(breakfastTile.className).toContain('break-words');
+    expect(breakfastTile.className).not.toContain('truncate');
   });
 
   it('the potty cards\' accident buttons read "Accident": the card already says pipi or caca', async () => {

@@ -152,3 +152,39 @@ describe('activity feed day groups (backlog item 26)', () => {
     expect([...container.querySelectorAll<HTMLElement>('[style]')].some((element) => element.style.backgroundColor === 'rgb(30, 58, 138)')).toBe(true);
   });
 });
+
+// UX review 2026-12-13
+describe('the feed\'s words', () => {
+  it('counts the logs on the phone as "loaded", not "total" (older ones may be on the server)', async () => {
+    expect((await renderFeed('en')).textContent).toContain('Showing last 7 days (3 loaded)');
+    await act(async () => root?.unmount());
+    expect((await renderFeed('fr')).textContent).toContain('Affichage des 7 derniers jours (3 chargées)');
+  });
+
+  it('Delete asks about the row it was tapped on: "Delete poop 08:15? This can\'t be undone." / "Supprimer caca 08:15 ? …"', async () => {
+    const container = await renderFeed('en');
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Delete poop 08:15"]')!.click());
+    expect(document.querySelector('[role="dialog"]')!.textContent).toContain("Delete poop 08:15? This can't be undone.");
+    await act(async () => root?.unmount());
+    document.body.innerHTML = '';
+
+    const french = await renderFeed('fr');
+    await act(async () => french.querySelector<HTMLButtonElement>('button[aria-label="Supprimer caca 08:15"]')!.click());
+    expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Supprimer caca 08:15 ? C\'est définitif.');
+  });
+
+  it('logs not loaded: no count, no "no activities", no "Load past 14 days"; the line says they are not loaded', async () => {
+    localStorage.setItem('puppace_lang_v1', 'en');
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => root!.render(
+      <ActivityTimeline activities={[]} caretakers={[]} activePuppy={puppy} onDeleteActivity={vi.fn()} referenceTime={new Date()} isHistoryUnknown />
+    ));
+
+    expect(container.querySelector('h2')!.textContent).toBe('Activity feed');
+    expect(container.textContent).toContain('Activities not loaded yet.');
+    expect(container.textContent).not.toContain('No activities');
+    expect(container.textContent).not.toContain('Load past');
+  });
+});

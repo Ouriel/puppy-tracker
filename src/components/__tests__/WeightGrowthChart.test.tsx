@@ -91,7 +91,7 @@ describe('the weight card, in French', () => {
   it('is titled "Poids" and draws the curve in real pixels: 200 px tall, no viewBox, a title and description for screen readers', async () => {
     const container = await renderChart();
 
-    expect(container.querySelector('h3')!.textContent).toContain(fr.weightChart.title);
+    expect(container.querySelector('h2')!.textContent).toContain(fr.weightChart.title);
     expect(fr.weightChart.title).toBe('Poids');
     expect(chart().getAttribute('height')).toBe('200');
     expect(chart().hasAttribute('viewBox')).toBe(false);

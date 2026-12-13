@@ -70,7 +70,7 @@ const fieldName = (field: Element) => {
   return document.querySelector(`label[for="${field.id}"]`)?.textContent;
 };
 /** A passport section, found by its title ('Vaccins (1)'). */
-const section = (title: string) => [...document.querySelectorAll('h3')].find((heading) => heading.textContent!.startsWith(title))!.closest('.card')!;
+const section = (title: string) => [...document.querySelectorAll('h2, h3')].find((heading) => heading.textContent!.startsWith(title))!.closest('.card')!;
 const deworming = () => section('Antiparasitaires');
 
 describe('row buttons and targets', () => {

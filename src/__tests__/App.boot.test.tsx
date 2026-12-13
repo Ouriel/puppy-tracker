@@ -193,7 +193,7 @@ afterEach(async () => {
 });
 
 describe('App boot and sign-in data loading', () => {
-  it('F2: a dashboard 500 with no cached logs shows an empty dashboard, not an endless skeleton', async () => {
+  it('F2: a dashboard 500 with no cached logs shows the dashboard, not an endless skeleton, and never presents the dog as new', async () => {
     signedInWithCachedDogOnly();
     stubApi({
       '/api/dashboard': () => respond({ error: 'Failed to fetch dashboard payload' }, 500),
@@ -204,9 +204,18 @@ describe('App boot and sign-in data loading', () => {
     await renderApp();
 
     expect(isSkeletonShown()).toBe(false);
-    expect(isTimelineEmpty()).toBe(true);
-    // Its logs could not be loaded: the cards never present it as a new dog (review 2026-10-16)
+    // Its logs could not be loaded: the cards never present it as a new dog (review 2026-10-16), nor do the summary and the
+    // feed: no "no weigh-in yet", "standard routine", "(0)" or "no activities" (UX review 2026-12-13)
     expect(isPresentedAsNewDog()).toBe(false);
+    expect(isTimelineEmpty()).toBe(false);
+    const text = document.body.textContent!;
+    for (const emptyState of [en.health.noLogsYet, en.health.defaultRoutine, `${en.dashboard.activityFeed} (0)`, en.dashboard.loadEarlier.replace('{days}', '14')]) {
+      expect(text).not.toContain(emptyState);
+    }
+    expect(text).toContain(en.health.notLoaded);
+    expect(text).toContain(en.dashboard.logsNotLoaded);
+    // Not offline, yet the data could not be loaded: the line at the bottom says so
+    expect(document.querySelector('.status-bar [role="status"]')!.textContent).toBe(en.dashboard.loadFailed);
     // The failed dashboard falls back to dogs and household
     expect(requestedUrls).toEqual([dashboardUrl, '/api/dogs', '/api/households']);
   });
@@ -386,6 +395,50 @@ describe('App boot and sign-in data loading', () => {
       '/api/activities?puppyId=pup-1&days=14&limit=300', '/api/activities?puppyId=pup-1&type=weight', '/api/activities?puppyId=pup-1&type=medication',
     ]);
     expect(document.body.textContent).not.toContain(en.dashboard.welcomeTitle);
+  });
+
+  // UX review 2026-12-13: a failed load with no dog kept on the phone said "Welcome to PupPace – Add a dog" to an owner of dogs
+  it('a failed load with no dog kept on the phone shows an error card whose Retry loads the dashboard again, never "Add a dog"', async () => {
+    setAuthToken('app-session');
+    setStoredAuthUser(owner);
+    let isServerUp = false;
+    stubApi({
+      '/api/dashboard': () => (isServerUp ? respond(dashboardPayload()) : respond({ error: 'Failed to fetch dashboard payload' }, 500)),
+      '/api/dogs': () => respond({ error: 'Internal server error' }, 500),
+      '/api/households': () => respond({ error: 'Internal server error' }, 500),
+    });
+    await renderApp();
+
+    expect(document.querySelector('h1')!.textContent).toBe(en.dashboard.loadErrorTitle);
+    expect(document.body.textContent).not.toContain(en.dashboard.welcomeTitle);
+    expect(document.body.textContent).not.toContain(en.dashboard.registerDog);
+    // The card says it: no second line at the bottom
+    expect(document.querySelector('.status-bar')).toBeNull();
+
+    isServerUp = true;
+    requestedUrls = [];
+    const retry = [...document.querySelectorAll('button')].find((button) => button.textContent === en.potty.retry)!;
+    await act(async () => retry.click());
+    await settle();
+
+    expect(requestedUrls).toEqual(['/api/dashboard?days=14']);
+    expect(document.body.textContent).not.toContain(en.dashboard.loadErrorTitle);
+    expect(document.querySelector('h1')!.textContent).toBe(puppy.name);
+  });
+
+  it('a failed load (not offline) with logs kept on the phone says when they were loaded, in the line at the bottom', async () => {
+    signedInWithCachedDogOnly();
+    setStoredRecentActivities(puppy.id, [recentPee()]);
+    stubApi({
+      '/api/dashboard': () => respond({ error: 'Failed to fetch dashboard payload' }, 500),
+      '/api/dogs': () => respond({ error: 'Internal server error' }, 500),
+      '/api/households': () => respond({ error: 'Internal server error' }, 500),
+    });
+    await renderApp();
+
+    expect(document.querySelector('.status-bar [role="status"]')!.textContent).toMatch(/^Couldn't load, data from \d\d:\d\d$/);
+    // Its logs are here: the feed counts them
+    expect(document.body.textContent).toContain(`${en.dashboard.activityFeed} (1)`);
   });
 });
 
@@ -1144,7 +1197,7 @@ describe('the health passport while its data loads', () => {
 
     answerRecords(new Response(JSON.stringify([overdueRabies])));
     await settleUntil(() => !isPassportBusy());
-    const toDoLine = [...document.querySelectorAll('h3')].find((title) => title.textContent === en.health.toDo)!.closest('section')!.querySelector('li')!;
+    const toDoLine = [...document.querySelectorAll('h2, h3')].find((title) => title.textContent === en.health.toDo)!.closest('section')!.querySelector('li')!;
     expect(toDoLine.textContent).toMatch(new RegExp(`^Rabies.*${en.potty.overdue}${en.health.markDone}$`));
   });
 
@@ -1205,7 +1258,7 @@ describe('the health passport while its data loads', () => {
     clearApiCache();
     await renderApp();
 
-    const toDo = [...document.querySelectorAll('h3')].find((title) => title.textContent === en.health.toDo)!.closest('section')!;
+    const toDo = [...document.querySelectorAll('h2, h3')].find((title) => title.textContent === en.health.toDo)!.closest('section')!;
     expect(toDo.getAttribute('aria-busy')).toBeNull();
     expect(toDo.querySelector('li')!.textContent).toMatch(new RegExp(`^Rabies.*${en.potty.overdue}${en.health.markDone}$`));
   });
@@ -1233,7 +1286,7 @@ describe('the health passport while its data loads', () => {
     window.history.pushState({}, '', '/');
     await renderApp();
 
-    const toDo = [...document.querySelectorAll('h3')].find((title) => title.textContent === en.health.toDo)!.closest('section')!;
+    const toDo = [...document.querySelectorAll('h2, h3')].find((title) => title.textContent === en.health.toDo)!.closest('section')!;
     expect(toDo.textContent).not.toContain('Rabies');
     expect(toDo.textContent).toContain(en.health.nothingDue);
   });
@@ -1250,7 +1303,7 @@ describe('the health passport while its data loads', () => {
     });
 
     await renderApp();
-    const toDo = () => [...document.querySelectorAll('h3')].find((title) => title.textContent === en.health.toDo)!.closest('section')!;
+    const toDo = () => [...document.querySelectorAll('h2, h3')].find((title) => title.textContent === en.health.toDo)!.closest('section')!;
     expect(toDo().getAttribute('aria-busy')).toBe('true');
     expect(toDo().textContent).not.toContain(en.health.nothingDue);
 
@@ -1578,16 +1631,18 @@ describe('switching dogs', () => {
 
 // App review 2026-10-16, section 3 (loading): screen readers heard nothing while the skeleton showed
 describe('the first load\'s skeleton', () => {
-  it('is announced: a status with a label, in the app language', async () => {
+  it('is announced: a status in the app language, inside the main landmark, which stays a landmark', async () => {
     signedInWithCachedDogOnly();
     localStorage.setItem('puppace_lang_v1', 'fr');
     stubApi({ '/api/dashboard': () => heldUntilTeardown() });
     await renderApp();
 
     expect(isSkeletonShown()).toBe(true);
-    const skeleton = document.querySelector('main');
-    expect(skeleton?.getAttribute('role')).toBe('status');
-    expect(skeleton?.getAttribute('aria-label')).toBe('Chargement…');
+    const skeleton = document.querySelector('main')!;
+    // A role on <main> replaced its landmark: "skip to main" and landmark lists lost it
+    expect(skeleton.hasAttribute('role')).toBe(false);
+    expect(skeleton.getAttribute('aria-busy')).toBe('true');
+    expect(skeleton.querySelector('[role="status"]')!.textContent).toBe('Chargement…');
   });
 
   // React gives each transition the next of its lanes, in a cycle, and renders each lane on its own. Started apart, the logs'

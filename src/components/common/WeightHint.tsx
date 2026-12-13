@@ -2,6 +2,7 @@ import React from 'react';
 import { useI18n } from '../../i18n';
 import { parseDecimalInput } from '../../utils/activityPayloads';
 import { formatKg, isUnlikelyWeight, type GrowthProfile, type UnifiedWeightEntry } from '../../utils/weight';
+import { formatShortDate } from '../../utils/date';
 
 interface WeightHintProps {
   /** A new weigh-in: the last one, shown as a hint and checked against. */
@@ -30,7 +31,7 @@ export const WeightHint: React.FC<WeightHintProps> = ({ lastWeighIn, neighbours,
         <p className="mt-1.5 text-xs text-slate-400">
           {t.potty.lastWeighIn
             .replace('{weight}', formatKg(lastWeighIn.weightKg, lang))
-            .replace('{date}', new Date(lastWeighIn.timestamp).toLocaleDateString(locale, { day: '2-digit', month: '2-digit' }))}
+            .replace('{date}', formatShortDate(lastWeighIn.timestamp, lang))}
         </p>
       )}
       {isUnlikely && (

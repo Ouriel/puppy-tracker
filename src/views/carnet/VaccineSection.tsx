@@ -240,10 +240,10 @@ export const VaccineSection: React.FC<VaccineSectionProps> = ({
     <Card className="bg-slate-900 border border-slate-800 text-slate-100 shadow-xl">
       <Card.Content className="p-4 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-sm sm:text-base font-bold text-slate-100 flex items-center gap-2 min-w-0">
+          <h2 className="text-sm sm:text-base font-bold text-slate-100 flex items-center gap-2 min-w-0">
             <Syringe className="w-4 h-4 sm:w-5 sm:h-5 text-teal-400 shrink-0" />
             <span className="break-words">{t.health.vaccinations} ({vaccinations.length})</span>
-          </h3>
+          </h2>
           <Button
             variant="primary"
             size="sm"
@@ -270,7 +270,7 @@ export const VaccineSection: React.FC<VaccineSectionProps> = ({
                     setCustomNextDueDate(null);
                   }}
                 >
-                  <Select.Trigger className="w-full bg-slate-900 border-slate-700/80 text-slate-100 min-w-0 flex items-center justify-between">
+                  <Select.Trigger className="w-full min-h-11 bg-slate-900 border-slate-700/80 text-slate-100 min-w-0 flex items-center justify-between">
                     <Select.Value className="truncate block text-left" />
                     <Select.Indicator />
                   </Select.Trigger>
@@ -437,7 +437,7 @@ export const VaccineSection: React.FC<VaccineSectionProps> = ({
                     <div className="sm:col-span-2 min-w-0">
                       <label id="vaccine-edit-name-label" className={labelClass}>{t.health.vaccineName}</label>
                       <Select aria-labelledby="vaccine-edit-name-label" value={editVaccineName} onChange={(value) => setEditVaccineName(value as string)}>
-                        <Select.Trigger ref={editVaccineTriggerRef} className="w-full bg-slate-900 border-slate-700/80 text-slate-100 min-w-0 flex items-center justify-between">
+                        <Select.Trigger ref={editVaccineTriggerRef} className="w-full min-h-11 bg-slate-900 border-slate-700/80 text-slate-100 min-w-0 flex items-center justify-between">
                           <Select.Value className="truncate block text-left" />
                           <Select.Indicator />
                         </Select.Trigger>
@@ -612,14 +612,14 @@ export const VaccineSection: React.FC<VaccineSectionProps> = ({
                     <div className="text-xs text-slate-400 flex flex-col sm:flex-row sm:items-center sm:gap-1.5 gap-0.5">
                       <span>{t.health.injectedOn} {formatShortDate(vaccine.date, lang)}</span>
                       <span className="hidden sm:inline">&bull;</span>
-                      <span className="truncate text-slate-400/90">{t.health.clinic}{t.common.colon} {vaccine.vetClinic || '-'}</span>
+                      <span className="break-words text-slate-400/90">{t.health.clinic}{t.common.colon} {vaccine.vetClinic || '-'}</span>
                     </div>
                   </div>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t border-slate-800/60 sm:border-t-0 shrink-0">
                   <div className="text-left sm:text-right">
-                    <div className="text-xs font-bold text-amber-300">{t.health.booster}{t.common.colon} {vaccine.boosterDate ? formatShortDate(vaccine.boosterDate, lang) : '—'}</div>
+                    <div className={`text-xs font-bold ${status === 'overdue' ? 'text-rose-300' : status === 'soon' ? 'text-amber-300' : 'text-emerald-300'}`}>{t.health.booster}{t.common.colon} {vaccine.boosterDate ? formatShortDate(vaccine.boosterDate, lang) : '—'}</div>
                     {vaccine.boosterDate && <StatusBadge status={status} />}
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0 ml-auto">

@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import type { PuppyProfile, Caretaker, UserAccount } from '../types';
 import { Settings, Dog, Users, Shield, ArrowLeft } from 'lucide-react';
 import { PageHeader } from '../components/common/PageHeader';
+import { PrivacyPolicyModal } from '../components/PrivacyPolicyModal';
+import { TermsOfServiceModal } from '../components/TermsOfServiceModal';
 import { PuppiesView } from './PuppiesView';
 import { HouseholdView } from './HouseholdView';
 import { AdminView } from './AdminView';
@@ -48,6 +50,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   // The owner and the household's Admin delete dogs and badges; the server refuses members
   const canDelete = isSuperAdmin || user.role === 'Admin';
   const [selectedTab, setSelectedTab] = useState<'dogs' | 'household' | 'admin'>('dogs');
+  const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
+  const [isTermsOpen, setIsTermsOpen] = useState(false);
 
   return (
     <div className="space-y-4 sm:space-y-6 w-full pb-12">
@@ -67,6 +71,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Header Banner */}
       <PageHeader
+        level={1}
         icon={Settings}
         title={t.nav.settings}
         subtitle={t.household.manageSettingsSubtitle}
@@ -150,6 +155,33 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <AdminView currentUserEmail={user.email} caretakers={caretakers} onAddCaretaker={onAddCaretaker} />
         )}
       </div>
+
+      {/* The lock screen's legal links, once signed in too: the same translated popups */}
+      <div className="flex items-center justify-center gap-4 text-xs text-slate-400 font-medium">
+        <a
+          href="/privacy"
+          onClick={(event) => {
+            event.preventDefault();
+            setIsPrivacyOpen(true);
+          }}
+          className="min-h-11 inline-flex items-center underline underline-offset-2 hover:text-indigo-300"
+        >
+          {t.auth.privacyPolicy}
+        </a>
+        <span aria-hidden="true">•</span>
+        <a
+          href="/terms"
+          onClick={(event) => {
+            event.preventDefault();
+            setIsTermsOpen(true);
+          }}
+          className="min-h-11 inline-flex items-center underline underline-offset-2 hover:text-indigo-300"
+        >
+          {t.auth.termsOfService}
+        </a>
+      </div>
+      <PrivacyPolicyModal isOpen={isPrivacyOpen} onClose={() => setIsPrivacyOpen(false)} />
+      <TermsOfServiceModal isOpen={isTermsOpen} onClose={() => setIsTermsOpen(false)} />
     </div>
   );
 };

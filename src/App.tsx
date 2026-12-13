@@ -68,11 +68,12 @@ function App() {
   const activityState = useActivities(puppyState.activePuppy, { skipInitialFetch: true });
   // The household's records as last loaded on this phone: the To do lists paint at once, never a skeleton that grows into them
   const [healthRecords, setHealthRecords] = useState<HealthRecord[]>(() => getStoredHealthRecords() ?? []);
-  // While /api/dashboard fails, the health passport loads the dog's records itself
-  const [isDashboardDown, setIsDashboardDown] = useState<boolean>(false);
   const [now, setNow] = useState<Date>(() => new Date());
-  // The dashboard could not be reached: when the data shown was loaded (ms); null otherwise
-  const [offlineDataTime, setOfflineDataTime] = useState<number | null>(null);
+  // The last dashboard load failed: whether the phone was offline, and when the logs shown were loaded (ms, null when none are kept); null once a load works
+  const [failedLoad, setFailedLoad] = useState<{ isOffline: boolean; dataTime: number | null } | null>(null);
+  // While /api/dashboard fails, the health passport loads the dog's records itself
+  const isDashboardDown = failedLoad !== null;
+  const [isRetryingLoad, setIsRetryingLoad] = useState<boolean>(false);
   // The health records came with a dashboard answer (this one's, or kept on the phone): until then the passport and the health summary never say "nothing recorded"
   const [areHealthRecordsLoaded, setAreHealthRecordsLoaded] = useState<boolean>(() => getStoredHealthRecords() !== null);
   // Invites into another household addressed to this account, from the last dashboard answer
@@ -157,8 +158,7 @@ function App() {
       dashboardRequestsRef.current -= 1;
       lastDashboardLoadRef.current = Date.now();
     });
-    setOfflineDataTime(!dashboardRes.ok && dashboardRes.errorKey === 'offline' ? getStoredRecentActivitiesTime(puppyId) : null);
-    setIsDashboardDown(!dashboardRes.ok);
+    setFailedLoad(dashboardRes.ok ? null : { isOffline: dashboardRes.errorKey === 'offline', dataTime: getStoredRecentActivitiesTime(puppyId) });
     if (!dashboardRes.ok) return false;
     const { puppies, deletedPuppies, caretakers, activities, healthRecords: records, weightActivities, invites: pendingInvites } = dashboardRes.data;
     // The owner's deleted dogs (none for anyone else), even when every dog is deleted
@@ -529,20 +529,24 @@ function App() {
   // Skeletons while the first dashboard answer is awaited; "unavailable" once it failed with no records known (the passport tries its own load first)
   const healthRecordsState: HealthRecordsLoadState = areHealthRecordsLoaded ? 'loaded' : isDashboardDown ? 'failed' : 'loading';
 
-  // Shown on the dashboard and the passport: the data on screen is from the last load that worked
-  const offlineText = offlineDataTime !== null ? t.dashboard.offlineDataFrom.replace('{time}', formatLocalTime(new Date(offlineDataTime))) : null;
+  // Shown on the dashboard and the passport: the data on screen is from the last load that worked. Without a dog, the error card says it.
+  const failedLoadText = failedLoad === null || hasNoDog
+    ? null
+    : failedLoad.dataTime === null
+      ? failedLoad.isOffline ? t.dashboard.offlineNoData : t.dashboard.loadFailed
+      : (failedLoad.isOffline ? t.dashboard.offlineDataFrom : t.dashboard.loadFailedDataFrom).replace('{time}', formatLocalTime(new Date(failedLoad.dataTime)));
   // App review decision 8: a failed log stays in sight after its toast closed (its row may be screens below). On the dashboard only.
   const unsentCount = currentView === 'dashboard' ? unsavedActivities.length : 0;
 
   // Layout-shift hunt 2026-10-20: above the cards, these lines moved the whole page when they came or went. One row stuck to the
   // bottom of the screen after the page takes no room above it; at the end of the page it sits under the last card. Only its box
   // takes taps; index.css keeps the toasts above it and a control focused by keyboard clear of it.
-  const statusBar = currentView !== 'settings' && (offlineText !== null || unsentCount > 0) && (
+  const statusBar = currentView !== 'settings' && (failedLoadText !== null || unsentCount > 0) && (
     <div className="status-bar sticky bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 mt-6 flex justify-center pointer-events-none">
       <div className={`pointer-events-auto max-w-full flex flex-wrap items-center gap-x-2 pl-3 pr-1 py-1 rounded-xl border border-amber-700/60 ${unsentCount > 0 ? 'w-full bg-amber-950' : 'bg-slate-950'} text-xs font-semibold text-amber-300 shadow-lg`}>
         {/* The text wraps inside the row, so Retry and Discard stay beside it; under 6 rem of room for it (large text), they go below */}
         <div role="status" className="min-w-0 grow basis-24 py-1 leading-tight break-words hyphens-auto">
-          {offlineText && <p>{offlineText}</p>}
+          {failedLoadText && <p>{failedLoadText}</p>}
           {unsentCount > 0 && (
             <p className="flex items-center gap-1.5">
               <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
@@ -586,13 +590,14 @@ function App() {
             onOpenQuickLog={() => handleOpenQuickLogModal('pee')}
           />
         ) : (
-          <div className="h-14 border-b border-slate-800 bg-slate-900/50 backdrop-blur flex items-center px-4 gap-3">
+          <div className="box-content h-14 pt-[env(safe-area-inset-top)] border-b border-slate-800 bg-slate-900/50 backdrop-blur flex items-center px-4 gap-3">
             <div className="w-9 h-9 rounded-full bg-slate-800 motion-safe:animate-pulse" />
             <div className="w-24 h-4 rounded bg-slate-800 motion-safe:animate-pulse" />
           </div>
         )}
         {/* Skeleton PredictorWidget — 3 hero card placeholders, as tall as the cards (about 240 px compact on a phone, 300 px from md), so the page does not jump when they arrive */}
-        <main role="status" aria-label={t.dashboard.loading} className="flex-1 max-w-6xl w-full mx-auto px-4 py-6 space-y-6">
+        <main aria-busy="true" className="flex-1 max-w-6xl w-full mx-auto px-4 py-6 space-y-6">
+          <p role="status" className="sr-only">{t.dashboard.loading}</p>
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             {[1, 2, 3].map((index) => (
               <div key={index} className="h-60 md:h-76 rounded-3xl bg-slate-900 border border-slate-800 motion-safe:animate-pulse" />
@@ -701,6 +706,30 @@ function App() {
               onBackToDashboard={() => handleNavigate('dashboard')}
             />
           </Suspense>
+        ) : puppyState.puppies.length === 0 && isDashboardDown ? (
+          // Nothing kept on this phone and the load failed: whether there is a dog is unknown, so no "Add a dog"
+          <Card className="p-10 text-center max-w-lg mx-auto my-12 bg-slate-900 border border-slate-800">
+            <Card.Content className="items-center space-y-4">
+              <div className="p-4 bg-amber-950 text-amber-400 rounded-2xl inline-block border border-amber-800/50">
+                <AlertTriangle className="w-12 h-12" aria-hidden="true" />
+              </div>
+              <h1 className="text-xl font-extrabold text-white">{t.dashboard.loadErrorTitle}</h1>
+              <p className="text-xs text-slate-400 max-w-sm mx-auto leading-relaxed">{t.dashboard.loadErrorSubtitle}</p>
+              <Button
+                variant="primary"
+                size="lg"
+                isDisabled={isRetryingLoad}
+                onPress={async () => {
+                  setIsRetryingLoad(true);
+                  await loadDashboard();
+                  setIsRetryingLoad(false);
+                }}
+                className="font-bold"
+              >
+                {isRetryingLoad ? t.common.loading : t.potty.retry}
+              </Button>
+            </Card.Content>
+          </Card>
         ) : puppyState.puppies.length === 0 ? (
           <Card className="p-10 text-center max-w-lg mx-auto my-12 bg-slate-900 border border-slate-800">
             <Card.Content className="items-center space-y-4">
@@ -745,6 +774,7 @@ function App() {
                 predictions={predictions}
                 healthRecords={healthRecords}
                 healthRecordsState={healthRecordsState}
+                isHistoryUnknown={!activityState.areActivitiesKnown}
                 onOpenHealthPassport={handleOpenHealthPassport}
               />
             )}
@@ -764,6 +794,7 @@ function App() {
               onLoadMore={activityState.loadMoreActivities}
               isLoadingMore={activityState.isFetchingMoreActivities}
               referenceTime={now}
+              isHistoryUnknown={!activityState.areActivitiesKnown}
             />
           </div>
         )}
