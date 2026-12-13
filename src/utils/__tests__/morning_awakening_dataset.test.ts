@@ -43,7 +43,7 @@ describe('Pistache Morning Awakening & Overnight Transition Dataset Test Suite',
     const learnedPoop = calculateLearnedIntervalMinutes(dataset, 'poop', 360, sleepSchedule, 'Europe/Paris');
 
     expect(learnedPee.intervalMins).toBe(315); // 70th percentile of daytime gaps (07:15 -> 12:30)
-    expect(learnedPoop.intervalMins).toBe(608); // Median 24/7 transit (07:30 -> 17:38)
+    expect(learnedPoop.intervalMins).toBe(608); // Median of the same-day gaps (07:30 -> 17:38)
   });
 
   it('reproduces the 07:34 screenshot: after morning pee click, next pee is 12:49 and poop is morning outing at 07:49', () => {

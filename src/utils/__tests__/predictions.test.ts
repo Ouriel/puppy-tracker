@@ -226,10 +226,17 @@ describe('predictions utility — comprehensive test suite', () => {
     it('drops pee gaps under 45 min and poop gaps under 90 min (second void on the same walk)', () => {
       // 35-min pee gaps and 75-min poop gaps are dropped; only the 3 gaps between walks are learned (3 needed)
       const pees = logsAt('pee', ['08:00', '08:35', '12:00', '12:35', '16:00', '16:35', '20:00', '20:35'].map((time) => `2026-08-17T${time}:00Z`));
-      const poops = logsAt('poop', ['00:00', '01:15', '06:00', '07:15', '12:00', '13:15', '18:00', '19:15'].map((time) => `2026-08-17T${time}:00Z`));
+      const poops = logsAt('poop', ['05:00', '06:15', '10:00', '11:15', '15:00', '16:15', '20:00', '21:15'].map((time) => `2026-08-17T${time}:00Z`));
 
       expect(calculateLearnedIntervalMinutes(pees, 'pee', 240, utcSchedule, 'UTC')).toMatchObject({ intervalMins: 205, sampleCount: 3, isLearned: true });
-      expect(calculateLearnedIntervalMinutes(poops, 'poop', 360, utcSchedule, 'UTC')).toMatchObject({ intervalMins: 285, sampleCount: 3, isLearned: true });
+      expect(calculateLearnedIntervalMinutes(poops, 'poop', 360, utcSchedule, 'UTC')).toMatchObject({ intervalMins: 225, sampleCount: 3, isLearned: true });
+    });
+
+    it('learns poop gaps within one day only: the night gap is no daytime interval', () => {
+      // Two poops a day, 07:30 and 15:30 (8 h), then a 16 h night: the 3 same-day gaps learn 8 h, not 12 h
+      const poops = logsAt('poop', ['15', '16', '17'].flatMap((day) => [`2026-08-${day}T07:30:00Z`, `2026-08-${day}T15:30:00Z`]));
+
+      expect(calculateLearnedIntervalMinutes(poops, 'poop', 360, utcSchedule, 'UTC')).toMatchObject({ intervalMins: 480, sampleCount: 3, isLearned: true });
     });
   });
 
@@ -491,8 +498,9 @@ describe('predictions utility — comprehensive test suite', () => {
 
       it('keeps the pre-bed poop only until bedtime + 1 h, not bedtime + half the interval', () => {
         // A poop every 11 h, the last at 14:48: the standard 01:48 is before bedtime (22:51) + 5.5 h
+        // (3 of the gaps fall within one day, the day ending at 04:00)
         const poops = newestFirst(
-          ['2026-08-16T18:48', '2026-08-17T05:48', '2026-08-17T16:48', '2026-08-18T03:48', '2026-08-18T14:48'].map((time) => act('poop', `${time}:00+02:00`))
+          ['2026-08-16T07:48', '2026-08-16T18:48', '2026-08-17T05:48', '2026-08-17T16:48', '2026-08-18T03:48', '2026-08-18T14:48'].map((time) => act('poop', `${time}:00+02:00`))
         );
         const schedule = { bedtimeHour: 22.85, wakeupHour: 8.62, bedtimeStr: '22:51', wakeupStr: '08:37' };
 
@@ -659,6 +667,21 @@ describe('predictions utility — comprehensive test suite', () => {
         expect(at(predictions.nextFoodExpectedAt!)).toBe('2026-08-17 21:30');
         expect(predictions.foodUrgency).toBe('soon');
         expect(predictions.portionGrams).toBe(35);
+      });
+
+      it('drops the remaining portion within 2 h of bedtime: tomorrow\'s breakfast (vets: the last meal a couple of hours before bed)', () => {
+        const meals = newestFirst([
+          act('food', '2026-08-17T10:50:00+02:00', { quantityGrams: 70 }),
+          act('food', '2026-08-17T19:30:00+02:00', { quantityGrams: 80 }),
+        ]);
+        const profile = { ...PISTACHE, targetMealsPerDay: 2, dailyFoodGramGoal: 200 };
+        const schedule = { bedtimeHour: 23 + 17 / 60, wakeupHour: 9.5, bedtimeStr: '23:17', wakeupStr: '09:30' };
+
+        // 19:30 + 2.5 h = 22:00, after 23:17 - 2 h: no extra meal tonight, the card shows tomorrow's first meal
+        const predictions = calculatePredictions(meals, profile, new Date('2026-08-17T20:00:00+02:00'), 'Europe/Paris', schedule);
+        expect(predictions.foodReason).toBe('Breakfast (~10:50, Meal 1 of 2)');
+        expect(at(predictions.nextFoodExpectedAt!)).toBe('2026-08-18 10:50');
+        expect(predictions.foodUrgency).toBe('safe');
       });
 
       it('flags goal reached once 90% of the daily gram goal is logged', () => {
@@ -922,6 +945,63 @@ describe('predictions utility — comprehensive test suite', () => {
   });
 
   // 7. Decoupled Predictors & Empirical Morning Sequence Tests
+  describe('Poop on walks and the usual count (Balma-like days)', () => {
+    // A 10-month dog walked at 09:30, 16:30 and 22:30: she poops on the morning and afternoon walks
+    const adult = { ...PISTACHE, birthDate: '2025-10-10', targetMealsPerDay: 2 };
+    const schedule = { bedtimeHour: 22.5, wakeupHour: 9.5, bedtimeStr: '22:30', wakeupStr: '09:30' };
+    const walkDay = (day: string) => [
+      act('pee', `${day}T09:30:00+02:00`), act('poop', `${day}T09:35:00+02:00`),
+      act('pee', `${day}T16:30:00+02:00`), act('poop', `${day}T16:35:00+02:00`),
+      act('pee', `${day}T22:30:00+02:00`),
+    ];
+    const history = ['2026-08-10', '2026-08-11', '2026-08-12', '2026-08-13'].flatMap(walkDay);
+    const predictAt = (today: Activity[], time: string) =>
+      calculatePredictions(newestFirst([...history, ...today]), adult, new Date(`2026-08-14T${time}:00+02:00`), 'Europe/Paris', schedule);
+    const morning = [act('pee', '2026-08-14T09:30:00+02:00'), act('poop', '2026-08-14T09:35:00+02:00')];
+
+    it('expects the next poop on the next walk, the pee card\'s', () => {
+      const pred = predictAt(morning, '10:00');
+
+      expect(pred.poopReason).toBe('Next walk (~16:30)');
+      expect(at(pred.nextPoopExpectedAt!)).toBe(at(pred.nextPeeExpectedAt!));
+    });
+
+    it('moves to the walk after when a walk passes without a poop', () => {
+      const pred = predictAt([...morning, act('pee', '2026-08-14T16:30:00+02:00')], '17:00');
+
+      expect(pred.peeReason).toBe('Before bed (~22:30)');
+      expect(pred.poopReason).toBe('Next walk (~22:30)');
+    });
+
+    it('keeps a late walk amber on the poop card: the pee card turns red', () => {
+      const pred = predictAt(morning, '17:00');
+
+      expect(pred.peeUrgency).toBe('overdue');
+      expect(pred.poopUrgency).toBe('soon');
+    });
+
+    it('follows the walks from an early wake-up too, before the learned 09:30', () => {
+      const early = [act('pee', '2026-08-14T07:00:00+02:00'), act('poop', '2026-08-14T07:05:00+02:00')];
+
+      // Tonight's bedtime is the bound at 07:30 as at 09:31: the card does not jump when the learned wake-up passes
+      for (const time of ['07:30', '09:31']) expect(predictAt(early, time).poopReason).toBe('Next walk (~14:00)');
+    });
+
+    it('counts two poops on the same walk once toward the usual count', () => {
+      const pred = predictAt([...morning, act('poop', '2026-08-14T09:55:00+02:00')], '10:00');
+
+      expect(pred.poopReason).toBe('Next walk (~16:30)');
+    });
+
+    it('points at the morning outing once the day\'s usual 2 poops are done', () => {
+      const pred = predictAt([...morning, act('pee', '2026-08-14T16:30:00+02:00'), act('poop', '2026-08-14T16:35:00+02:00')], '17:00');
+
+      expect(pred.poopReason).toBe('Morning outing (~09:35)');
+      expect(at(pred.nextPoopExpectedAt!)).toBe('2026-08-15 09:35');
+      expect(pred.poopUrgency).toBe('safe');
+    });
+  });
+
   describe('Decoupled Predictors & Empirical Morning Sequence', () => {
     it('predictNextPee executes independently and matches the calculatePredictions pee fields', () => {
       const dataset = generateRealisticMultiDayDataset();
@@ -943,14 +1023,15 @@ describe('predictions utility — comprehensive test suite', () => {
       expect(peeResult.urgency).toBe('safe');
     });
 
-    it('predictNextPoop executes independently: 07:45 poop + learned 12h10 digestive interval', () => {
+    it('predictNextPoop executes independently: 07:45 poop + learned 11h50 same-day interval, not the 15:05 walk before it', () => {
       const dataset = generateRealisticMultiDayDataset();
       const refTime = new Date('2026-08-14T14:00:00+02:00');
       const poopResult = predictNextPoop(dataset, mockProfile, refTime, { timeZone: 'Europe/Paris' });
 
+      // The dog poops on its walks, but its short gaps between poops end after the 15:05 walk
       expect(poopResult.mode).toBe('daytime_baseline');
-      expect(poopResult.reason).toBe('Learned average: ~12h10 digestive interval');
-      expect(at(poopResult.nextExpectedAt!)).toBe('2026-08-14 19:55');
+      expect(poopResult.reason).toBe('Learned average: ~11h50 digestive interval');
+      expect(at(poopResult.nextExpectedAt!)).toBe('2026-08-14 19:35');
       expect(poopResult.deltaMins).toBe(30);
     });
 
@@ -1090,8 +1171,8 @@ describe('predictions utility — comprehensive test suite', () => {
       const learned = calculateLearnedIntervalMinutes(activities, 'poop', 300, sleepSchedule, 'Europe/Paris');
 
       expect(learned.isLearned).toBe(true);
-      // 5 daytime gaps (585 min) + 4 overnight gaps (855 min), 24/7 for poop; the median is 585
-      expect(learned.sampleCount).toBe(9);
+      // 5 daytime gaps (585 min); the 4 overnight gaps (855 min) are not read
+      expect(learned.sampleCount).toBe(5);
       // Learned interval is 585 mins (9h45m), NOT compressed to <5h
       expect(learned.intervalMins).toBe(585);
     });

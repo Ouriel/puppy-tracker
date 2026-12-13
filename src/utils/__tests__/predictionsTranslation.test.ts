@@ -130,6 +130,7 @@ describe("predictionsTranslation utility", () => {
           act("pee", "2026-08-13T19:00:00+02:00"),
           act("pee", "2026-08-14T07:00:00+02:00"),
           act("pee", "2026-08-14T10:00:00+02:00"),
+          act("poop", "2026-08-13T12:10:00+02:00"),
           act("poop", "2026-08-13T17:00:00+02:00"),
           act("poop", "2026-08-13T21:50:00+02:00"),
           act("poop", "2026-08-14T07:10:00+02:00"),
@@ -143,6 +144,18 @@ describe("predictionsTranslation utility", () => {
       [[act("pee", "2026-08-14T09:00:00+02:00"), act("poop", "2026-08-14T08:00:00+02:00"), act("food", "2026-08-14T12:00:00+02:00")], PISTACHE, "2026-08-14T12:10:00+02:00"],
       // Standard bladder and digestive intervals (no post-meal trigger from 5 months)
       [[act("pee", "2026-08-14T10:00:00+02:00"), act("poop", "2026-08-14T08:00:00+02:00")], olderDog, "2026-08-14T11:00:00+02:00"],
+      // Pee due after bedtime: the last walk before bed
+      [[act("pee", "2026-08-14T19:00:00+02:00")], olderDog, "2026-08-14T21:00:00+02:00"],
+      // A dog that poops on its walks: the next poop on the next walk
+      [
+        ["2026-08-11", "2026-08-12", "2026-08-13", "2026-08-14"].flatMap((day) => [
+          act("pee", `${day}T08:00:00+02:00`),
+          act("poop", `${day}T08:05:00+02:00`),
+          ...(day === "2026-08-14" ? [] : [act("pee", `${day}T15:00:00+02:00`), act("poop", `${day}T15:05:00+02:00`)]),
+        ]),
+        olderDog,
+        "2026-08-14T10:00:00+02:00",
+      ],
       // Night: morning outing
       [[act("pee", "2026-08-13T22:00:00+02:00"), act("poop", "2026-08-13T19:00:00+02:00")], PISTACHE, "2026-08-14T02:00:00+02:00"],
       // Night: young-puppy mid-night break
@@ -168,6 +181,7 @@ describe("predictionsTranslation utility", () => {
     // Every reason template of predictNextPee, predictNextPoop and predictNextFood is covered
     const templates = new Set([...reasons].map((reason) => reason.replace(/\d+/g, "#")));
     expect([...templates].sort()).toEqual([
+      "Before bed (~#:#)",
       "Breakfast (~#:#, Meal # of #)",
       "Daily goal reached (# meals)",
       "Daily goal reached (#g)",
@@ -177,6 +191,7 @@ describe("predictionsTranslation utility", () => {
       "Learned average: ~#h# digestive interval",
       "Meal # of # (~#:#)",
       "Morning outing (~#:#)",
+      "Next walk (~#:#)",
       "Night mode: Young puppy mid-night potty break",
       "No pee recorded yet",
       "No poop recorded yet",
