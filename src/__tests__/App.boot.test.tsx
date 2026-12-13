@@ -439,6 +439,23 @@ describe('App boot and sign-in data loading', () => {
     expect(document.querySelector('.status-bar [role="status"]')!.textContent).toMatch(/^Couldn't load, data from \d\d:\d\d$/);
     // Its logs are here: the feed counts them
     expect(document.body.textContent).toContain(`${en.dashboard.activityFeed} (1)`);
+    // Its weigh-ins are never kept on the phone: the weight tile says so, never "No weigh-in yet" with breed-curve figures
+    expect(document.body.textContent).toContain(en.health.notLoaded);
+    expect(document.body.textContent).not.toContain(en.health.noLogsYet);
+  });
+
+  it('a failed dashboard load whose /api/dogs answers no dog shows "Add a dog", not the error card', async () => {
+    setAuthToken('app-session');
+    setStoredAuthUser(owner);
+    stubApi({
+      '/api/dashboard': () => respond({ error: 'Failed to fetch dashboard payload' }, 500),
+      '/api/dogs': () => respond([]),
+      '/api/households': () => respond({ error: 'Internal server error' }, 500),
+    });
+    await renderApp();
+
+    expect(document.body.textContent).toContain(en.dashboard.registerDog);
+    expect(document.body.textContent).not.toContain(en.dashboard.loadErrorTitle);
   });
 });
 

@@ -19,6 +19,8 @@ interface DogHealthSummaryProps {
   healthRecordsState?: HealthRecordsLoadState;
   /** The dog's logs are not here (a load that failed, a dog switch): no weight figures and no routine times, which would present it as new. */
   isHistoryUnknown?: boolean;
+  /** The dog's weigh-ins are not here (never kept on the phone, so also offline with cached logs): no weight figures. */
+  isWeightHistoryUnknown?: boolean;
   onOpenHealthPassport: (addRecordId?: string) => void; // with a record: its add form opens there (a due line's "Done")
 }
 
@@ -30,6 +32,7 @@ export const DogHealthSummary: React.FC<DogHealthSummaryProps> = React.memo(({
   healthRecords = [],
   healthRecordsState = 'loaded',
   isHistoryUnknown = false,
+  isWeightHistoryUnknown = false,
   onOpenHealthPassport,
 }) => {
   const { t, lang } = useI18n();
@@ -55,7 +58,7 @@ export const DogHealthSummary: React.FC<DogHealthSummaryProps> = React.memo(({
 
     // A breed the app does not know, no adult weight typed and no weigh-in from 4 weeks: the adult and today's figures would be made up (the passport chart hides them too)
     // Its weigh-ins not loaded: the breed curve alone would read as a dog never weighed
-    const isMadeUp = isHistoryUnknown || isAdultMadeUp;
+    const isMadeUp = isWeightHistoryUnknown || isAdultMadeUp;
     return {
       lastWeightKg: effective.lastLoggedWeight,
       lastLogDateStr,
@@ -64,7 +67,7 @@ export const DogHealthSummary: React.FC<DogHealthSummaryProps> = React.memo(({
       adultRangeStr: isMadeUp ? '—' : formatKgRange(projection.minAdultKg, projection.maxAdultKg, lang),
       pace,
     };
-  }, [weightActivities, profile, lang, isHistoryUnknown]);
+  }, [weightActivities, profile, lang, isWeightHistoryUnknown]);
 
   // Reuses the core prediction metadata (sleep schedule & meal schedule) calculated for the main 3 cards
   const scheduleData = useMemo(() => {
@@ -165,7 +168,7 @@ export const DogHealthSummary: React.FC<DogHealthSummaryProps> = React.memo(({
                 <div className="text-xs text-slate-400 font-semibold">{t.health.lastLogged}</div>
                 <div className="font-extrabold text-slate-100">{weightData.lastWeightKg !== undefined ? formatKg(weightData.lastWeightKg, lang) : '—'}</div>
                 <div className="text-xs text-slate-400 mt-0.5 break-words">
-                  {weightData.lastLogDateStr ? `${weightData.lastLogDateStr} ${weightData.lastLogAgeWeeks ? t.health.ageInWeeks.replace('{weeks}', String(weightData.lastLogAgeWeeks)) : ''}` : isHistoryUnknown ? t.health.notLoaded : t.health.noLogsYet}
+                  {weightData.lastLogDateStr ? `${weightData.lastLogDateStr} ${weightData.lastLogAgeWeeks ? t.health.ageInWeeks.replace('{weeks}', String(weightData.lastLogAgeWeeks)) : ''}` : isWeightHistoryUnknown ? t.health.notLoaded : t.health.noLogsYet}
                 </div>
               </div>
 

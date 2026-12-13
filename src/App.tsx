@@ -74,6 +74,8 @@ function App() {
   // While /api/dashboard fails, the health passport loads the dog's records itself
   const isDashboardDown = failedLoad !== null;
   const [isRetryingLoad, setIsRetryingLoad] = useState<boolean>(false);
+  // A dashboard or /api/dogs answer came: the dog list is the server's, so an empty one means no dog, even if a later load fails
+  const [areDogsKnown, setAreDogsKnown] = useState<boolean>(false);
   // The health records came with a dashboard answer (this one's, or kept on the phone): until then the passport and the health summary never say "nothing recorded"
   const [areHealthRecordsLoaded, setAreHealthRecordsLoaded] = useState<boolean>(() => getStoredHealthRecords() !== null);
   // Invites into another household addressed to this account, from the last dashboard answer
@@ -133,6 +135,7 @@ function App() {
       fetchHousehold(),
     ]);
 
+    if (dogsRes.ok) setAreDogsKnown(true);
     if (dogsRes.ok && dogsRes.data.length > 0) {
       puppyState.setPuppies(dogsRes.data);
       if (!puppyState.activePuppyId || !dogsRes.data.some((puppy) => puppy.id === puppyState.activePuppyId)) {
@@ -160,6 +163,7 @@ function App() {
     });
     setFailedLoad(dashboardRes.ok ? null : { isOffline: dashboardRes.errorKey === 'offline', dataTime: getStoredRecentActivitiesTime(puppyId) });
     if (!dashboardRes.ok) return false;
+    setAreDogsKnown(true);
     const { puppies, deletedPuppies, caretakers, activities, healthRecords: records, weightActivities, invites: pendingInvites } = dashboardRes.data;
     // The owner's deleted dogs (none for anyone else), even when every dog is deleted
     setDeletedPuppies(deletedPuppies ?? []);
@@ -706,8 +710,8 @@ function App() {
               onBackToDashboard={() => handleNavigate('dashboard')}
             />
           </Suspense>
-        ) : puppyState.puppies.length === 0 && isDashboardDown ? (
-          // Nothing kept on this phone and the load failed: whether there is a dog is unknown, so no "Add a dog"
+        ) : puppyState.puppies.length === 0 && isDashboardDown && !areDogsKnown ? (
+          // No dog kept on this phone and no answer yet: whether there is a dog is unknown, so no "Add a dog"
           <Card className="p-10 text-center max-w-lg mx-auto my-12 bg-slate-900 border border-slate-800">
             <Card.Content className="items-center space-y-4">
               <div className="p-4 bg-amber-950 text-amber-400 rounded-2xl inline-block border border-amber-800/50">
@@ -718,7 +722,7 @@ function App() {
               <Button
                 variant="primary"
                 size="lg"
-                isDisabled={isRetryingLoad}
+                isPending={isRetryingLoad}
                 onPress={async () => {
                   setIsRetryingLoad(true);
                   await loadDashboard();
@@ -775,6 +779,7 @@ function App() {
                 healthRecords={healthRecords}
                 healthRecordsState={healthRecordsState}
                 isHistoryUnknown={!activityState.areActivitiesKnown}
+                isWeightHistoryUnknown={!activityState.areWeighInsKnown}
                 onOpenHealthPassport={handleOpenHealthPassport}
               />
             )}

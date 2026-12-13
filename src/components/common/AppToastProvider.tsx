@@ -22,8 +22,8 @@ export const AppToastProvider = () => {
               {description ? <Toast.Description>{description}</Toast.Description> : null}
             </Toast.Content>
             {action}
-            {/* A 44 px hit area round the 20 px button, which HeroUI pins to the toast's corner */}
-            <Toast.CloseButton aria-label={t.potty.close} className="after:absolute after:-inset-3" />
+            {/* A larger hit area out past the toast corner only, so it never covers the action button (HeroUI shows the button on hover, not on touch) */}
+            <Toast.CloseButton aria-label={t.potty.close} className="after:absolute after:-top-3 after:-right-3 after:left-0 after:bottom-0" />
           </Toast>
         );
       }}
