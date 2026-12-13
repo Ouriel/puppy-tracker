@@ -173,7 +173,8 @@ describe('Night Mode, Evening Outings, and Age Transitions Comprehensive Test Su
 
     const beforeCap = calculatePredictions(newestFirst(activities), PISTACHE, new Date('2026-08-31T00:00:00+02:00'), 'Europe/Paris', pistacheSleepSchedule);
     expect(beforeCap.peeMode).toBe('daytime_baseline');
-    expect(at(beforeCap.nextPeeExpectedAt!)).toBe('2026-08-30 22:35');
+    // Red from when the 4 h gap ran out (23:00), not from bedtime (owner, 2026-12-13)
+    expect(at(beforeCap.nextPeeExpectedAt!)).toBe('2026-08-30 23:00');
     expect(beforeCap.peeUrgency).toBe('overdue');
 
     const afterCap = calculatePredictions(newestFirst(activities), PISTACHE, new Date('2026-08-31T00:15:00+02:00'), 'Europe/Paris', pistacheSleepSchedule);
@@ -627,8 +628,9 @@ describe('Night Mode, Evening Outings, and Age Transitions Comprehensive Test Su
     // bedtime + interval/2 (01:00), so the outing is still preserved instead of switching to night mode
     const pred1b = calculatePredictions(newestFirst(activities1), PISTACHE, new Date('2026-09-10T23:15:00+02:00'), 'Europe/Paris', sleepSchedule);
     expect(pred1b.peeMode).toBe('daytime_baseline');
-    expect(at(pred1b.nextPeeExpectedAt!)).toBe('2026-09-10 23:00');
-    expect(pred1b.peeUrgency).toBe('overdue');
+    // Owner, 2026-12-13: the walk is late but the 4 h gap (00:30) has not run out, so it is due now (amber), not overdue
+    expect(at(pred1b.nextPeeExpectedAt!)).toBe('2026-09-10 23:15');
+    expect(pred1b.peeUrgency).toBe('soon');
 
     // Scenario 2: Peed at 22:15 (at 23:00 bedtime, 0.75h / 4h = 18.75% elapsed < 50%) -> ROLLED OVER to morning wakeup (08:00 AM)
     const activities2 = [act('pee', '2026-09-10T22:15:00+02:00')];
