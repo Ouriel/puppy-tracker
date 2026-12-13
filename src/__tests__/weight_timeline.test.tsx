@@ -41,7 +41,7 @@ const migratedWeighIns = dewormingDoses.map(([date, product, weightKg], index) =
 const legacyDewormings = dewormingDoses.map(([date, product, weightKg], index) => ({
   id: `hr-${index + 1}`, householdId: 'hh-1', puppyId: puppy.id, type: 'deworming', name: product, productName: product, date, boosterDate: date, weightAtTime: weightKg,
 })) as Array<HealthRecord & { weightAtTime: number }>;
-const vaccination: HealthRecord = { id: 'hr-vac', householdId: 'hh-1', puppyId: puppy.id, type: 'vaccination', name: 'Rage (Eurican LR / Nobivac Rabies / Versiguard / Rabisin)', date: '2026-07-01', boosterDate: '2027-07-01', vetClinic: 'Clinique Test', batchNumber: 'LOT-T1' };
+const vaccination: HealthRecord = { id: 'hr-vac', householdId: 'hh-1', puppyId: puppy.id, type: 'vaccination', name: 'Rage (Nobivac Rage / Versiguard / Rabisin)', date: '2026-07-01', boosterDate: '2027-07-01', vetClinic: 'Clinique Test', batchNumber: 'LOT-T1' };
 
 let root: Root | null = null;
 let requests: Array<{ url: string; method: string; body?: any }> = [];

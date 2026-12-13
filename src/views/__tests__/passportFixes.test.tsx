@@ -13,7 +13,7 @@ const puppy: PuppyProfile = { id: 'pup-1', name: 'Rex', breed: 'Beagle', birthDa
 const record = (overrides: Partial<HealthRecord> & Pick<HealthRecord, 'id' | 'type' | 'name' | 'date'>): HealthRecord =>
   ({ householdId: 'hh-1', puppyId: puppy.id, ...overrides });
 const dose = record({ id: 'hr-dose', type: 'deworming', name: 'Bravecto', productName: 'Bravecto', date: '2026-09-10', boosterDate: '2026-12-10' });
-const shot = record({ id: 'hr-shot', type: 'vaccination', name: 'Rage (Eurican LR / Nobivac Rabies / Versiguard / Rabisin)', date: '2026-07-01', boosterDate: '2027-07-01' });
+const shot = record({ id: 'hr-shot', type: 'vaccination', name: 'Rage (Nobivac Rage / Versiguard / Rabisin)', date: '2026-07-01', boosterDate: '2027-07-01' });
 
 let root: Root | null = null;
 

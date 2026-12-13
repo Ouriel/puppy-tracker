@@ -37,6 +37,11 @@ function isNighttimeHour(hour: number, wakeupHour: number, bedtimeHour: number):
   return !isDaytimeHour(hour, wakeupHour, bedtimeHour);
 }
 
+/** A log from 05:00 (or wake-up - 3 h if later) ends the night: a 04:xx night potty does not wake the household. */
+function endsNight(logDate: Date, sleepSchedule: SleepSchedule, timeZone: string): boolean {
+  return isDaytimeHour(getLocalDecimalHour(logDate, timeZone), Math.max(5.0, sleepSchedule.wakeupHour - 3), sleepSchedule.bedtimeHour);
+}
+
 function isNightTimeMode(
   now: Date,
   activities: Activity[],
@@ -62,9 +67,7 @@ function isNightTimeMode(
     const activityDate = parseIsoDate(activity.timestamp);
     const logTime = activityDate.getTime();
     if (logTime <= lastBedtime.getTime()) return false;
-    const logHour = getLocalDecimalHour(activityDate, tz);
-    // Night ends with a log after 05:00 (or wake-up - 3 h if later): a 04:xx night potty does not wake the household
-    return isDaytimeHour(logHour, Math.max(5.0, sleepSchedule.wakeupHour - 3), sleepSchedule.bedtimeHour);
+    return endsNight(activityDate, sleepSchedule, tz);
   });
 
   return !hasAwokenToday;
@@ -190,11 +193,12 @@ const MID_NIGHT_BREAK_MAX_AGE_MONTHS = 2.5;
 
 /**
  * A young puppy's logged night break in one logical day's logs (oldest first): the index of the first pee or poop from
- * 22:00 to 05:00 that comes 3 h 40 to 4 h 30 after the previous pee, when the card asks for its 4 h break (amber from
- * 20 min before, 'due now' for 30 min), or -1. Medicine, weight and meal logs neither are nor hide a break.
+ * midnight to 05:00 that comes 3 h 40 to 4 h 30 after the previous pee, when the card asks for its 4 h break (amber from
+ * 20 min before), or -1. Medicine, weight and meal logs neither are nor hide a break.
+ * Not before midnight: a 22:00 walk 4 h after an 18:00 one is the household's last walk, and read as the break it made
+ * 18:00 the bedtime, which started night mode at 18:05 and asked for that 22:00 "break" again, night after night.
  * Keep it age-gated: older dogs' late walks often look like this.
- * ponytail: a pre-bed walk in that window reads as the break: the log before it is that day's bedtime (night mode starts
- * there) and the card asks no break that night; a night potty outside it, or before 22:00, reads as the bedtime
+ * ponytail: a pre-bed walk after midnight in that window reads as the break: the log before it is that day's bedtime
  */
 function findNightBreakIndex(oldestFirst: Activity[], timeZone: string): number {
   let lastPee: Date | undefined;
@@ -203,7 +207,7 @@ function findNightBreakIndex(oldestFirst: Activity[], timeZone: string): number 
     const hour = getLocalHour(logDate, timeZone);
     const gapMinutes = lastPee ? (logDate.getTime() - lastPee.getTime()) / 60_000 : 0;
     const isOuting = activity.type === 'pee' || activity.type === 'poop';
-    if (isOuting && (hour >= 22 || hour < 5) && gapMinutes >= 220 && gapMinutes <= 270) return index;
+    if (isOuting && hour < 5 && gapMinutes >= 220 && gapMinutes <= 270) return index;
     if (activity.type === 'pee') lastPee = logDate;
   }
   return -1;
@@ -296,8 +300,9 @@ export function detectSleepSchedule(
 }
 
 /**
- * Calculates the empirical morning poop offset (minutes from the first morning pee to the first poop),
- * learned from the household's morning logs; 10 min until there is one.
+ * The dog's first poop of the day, in minutes after its first pee from 05:00 (the weighted median over the days with
+ * both); 10 min until there is one. Most dogs poop on the morning walk, but one that poops once a day in the evening
+ * gets its evening time: capped at 2.5 h, it got 10 min and a red "first poop" card all day.
  */
 export function calculateMorningSequenceOffsets(
   activities: Activity[],
@@ -333,12 +338,11 @@ export function calculateMorningSequenceOffsets(
     const daysAgo = Math.max(0, (nowTime - firstPeeTime) / (1000 * 60 * 60 * 24));
     const weight = Math.exp(-daysAgo / 7);
 
-    // Look for first poop within 2.5 hours of first pee
     const firstPoop = sorted.find((activity) => activity.type === 'poop');
     if (firstPoop) {
       const firstPoopTime = parseIsoDate(firstPoop.timestamp).getTime();
       const diffMins = Math.round((firstPoopTime - firstPeeTime) / 60000);
-      if (diffMins >= -30 && diffMins <= 150) {
+      if (diffMins >= -30) {
         poopOffsets.push({ mins: Math.max(0, diffMins), weight });
       }
     }
@@ -800,8 +804,9 @@ export function predictNextPee(
   const todayPees = past.filter((activity) => activity.type === 'pee' && isSameLogicalDate(parseIsoDate(activity.timestamp), now, tz));
 
   // Night target, at night and for an evening pee due in the deep night: a young puppy gets one break, 4 h after its last
-  // pee, kept 30 min as 'due now', and only before 05:00 and 45 min before wake-up (a log from 05:00 would end the night);
-  // otherwise, and once a pee is logged at or after the night's break (as the sleep schedule reads it), the next wake-up.
+  // pee, kept as 'due now' until a pee is logged, and only before 05:00 and 45 min before wake-up (a log from 05:00 would
+  // end the night); otherwise, and once a pee is logged at or after the night's break (as the sleep schedule reads it), the
+  // next wake-up. A missed break stays due: a puppy last logged at 19:00 still needs it at 02:00, not a calm 07:00.
   const nextWakeup = getNextOccurrenceOfClockTime(now, sleepSchedule.wakeupHour, tz);
   const breakDeadline = Math.min(nextWakeup.getTime() - 45 * 60 * 1000, getOccurrenceOfClockTimeInTimezone(nextWakeup, 5, tz, 0).getTime());
   const midNightPeeTime = lastPeeTime + 4 * 60 * 60 * 1000;
@@ -810,23 +815,29 @@ export function predictNextPee(
     .filter((activity) => isSameLogicalDate(parseIsoDate(activity.timestamp), lastPeeDate, tz))
     .sort((first, second) => parseIsoDate(first.timestamp).getTime() - parseIsoDate(second.timestamp).getTime());
   const nightBreakIndex = findNightBreakIndex(lastPeeDayLogs, tz);
-  const isBreakLogged = nightBreakIndex !== -1 && lastPeeTime >= parseIsoDate(lastPeeDayLogs[nightBreakIndex].timestamp).getTime();
+  // The break is the last pee or before it, or a poop after it (a break logged as a poop)
+  const isBreakLogged = nightBreakIndex !== -1;
   const isMidNightBreak = months < MID_NIGHT_BREAK_MAX_AGE_MONTHS
     && !isBreakLogged
-    && midNightPeeTime > now.getTime() - 30 * 60 * 1000
     && breakTarget < breakDeadline;
   const nightTarget = isMidNightBreak ? new Date(breakTarget) : nextWakeup;
   const nightReason = isMidNightBreak ? 'Night mode: Young puppy mid-night potty break' : `Morning outing (~${wakeupStr})`;
+
+  const todayWakeup = getOccurrenceOfClockTimeInTimezone(now, sleepSchedule.wakeupHour, tz, 0);
+  // Today's first pee is still to come: none logged today, or only a night potty (from 04:00, logged while the night was
+  // still on) whose interval ran out while the household slept (a 04:10 pee made the wake-up card 51 min overdue).
+  // Pees from 05:00 mean the household is up: their interval runs as usual.
+  const isFirstPeeDue = !isNightTime && (todayPees.length === 0
+    || (now >= todayWakeup && !endsNight(lastPeeDate, sleepSchedule, tz) && standardExpectedAt < todayWakeup));
 
   // The card without the meal; a post-meal reminder then replaces it and keeps its time as the baseline line
   if (isNightTime && !preservePreBedWithoutMeal) {
     mode = 'night_sleep';
     nextExpectedAt = nightTarget;
     reason = nightReason;
-  } else if (todayPees.length === 0 && !isNightTime) {
+  } else if (isFirstPeeDue) {
     // New day has started, puppy woke up after overnight sleep and hasn't peed yet today
     mode = 'daytime_baseline';
-    const todayWakeup = getOccurrenceOfClockTimeInTimezone(now, sleepSchedule.wakeupHour, tz, 0);
     nextExpectedAt = todayWakeup;
     reason = `First pee of the day (~${wakeupStr})`;
   } else {
@@ -847,7 +858,7 @@ export function predictNextPee(
     }
   }
   // Not at night (the post-meal reminder keeps a pre-bed window up to bedtime + half the interval) nor before today's first pee
-  if (isPostMealReminder && !(isNightTime && !preservePreBed) && !(todayPees.length === 0 && !isNightTime)) {
+  if (isPostMealReminder && !(isNightTime && !preservePreBed) && !isFirstPeeDue) {
     baselineExpectedAt = nextExpectedAt;
     mode = 'post_meal_override';
     nextExpectedAt = new Date(foodTime + postMealPeeDelay * 60 * 1000);
@@ -920,6 +931,13 @@ function isPoopOnWalks(activities: Activity[], now: Date): boolean {
   if (poopTimes.length < 5) return false;
   const onWalk = poopTimes.filter((poopTime) => peeTimes.some((peeTime) => Math.abs(peeTime - poopTime) <= 30 * 60 * 1000));
   return onWalk.length / poopTimes.length >= 0.5;
+}
+
+/** Tomorrow's first poop: the morning outing, or the dog's own later time (a dog that poops in the evening). */
+function firstPoopReason(target: Date, timeZone: string): string {
+  const time = formatLocalTime(target, timeZone);
+  const hour = getLocalHour(target, timeZone);
+  return hour >= 5 && hour < 12 ? `Morning outing (~${time})` : `First poop of the day (~${time})`;
 }
 
 /**
@@ -1002,8 +1020,7 @@ export function predictNextPoop(
     mode = 'night_sleep';
     const targetWakeup = getNextOccurrenceOfClockTime(now, sleepSchedule.wakeupHour, tz);
     nextExpectedAt = new Date(targetWakeup.getTime() + offsets.morningPoopOffsetMins * 60 * 1000);
-    const targetTimeStr = formatLocalTime(nextExpectedAt, tz);
-    reason = `Morning outing (~${targetTimeStr})`;
+    reason = firstPoopReason(nextExpectedAt, tz);
   } else if (todayPoops.length === 0 && !isNightTime) {
     // New day has started, puppy woke up after overnight sleep and has not pooped yet today
     const todayMealsSorted = past
@@ -1059,8 +1076,7 @@ export function predictNextPoop(
       // The day's usual poops are done, the next is due in the night, or tonight's walks are over: the morning outing
       const nextWakeup = getNextOccurrenceOfClockTime(tonightBedtime, sleepSchedule.wakeupHour, tz);
       nextExpectedAt = new Date(nextWakeup.getTime() + offsets.morningPoopOffsetMins * 60 * 1000);
-      const targetTimeStr = formatLocalTime(nextExpectedAt, tz);
-      reason = `Morning outing (~${targetTimeStr})`;
+      reason = firstPoopReason(nextExpectedAt, tz);
     } else if (isNextWalkDue && nextWalk && walk) {
       isWalkTarget = true;
       walkDeltaMins = walk.deltaMins;

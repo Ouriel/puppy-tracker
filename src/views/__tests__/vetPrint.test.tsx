@@ -246,7 +246,7 @@ describe('"Autre…" in both pickers: a product the list does not have (C13)', (
     const form = section(fr.health.vaccinations).querySelector('form')!;
     await pick(form, 'Rage');
     await submit(form);
-    expect(bodies[0].body.name).toBe('Rage (Eurican LR / Nobivac Rabies / Versiguard / Rabisin)');
+    expect(bodies[0].body.name).toBe('Rage (Nobivac Rage / Versiguard / Rabisin)');
   });
 
   it('antiparasitics: "Autre…" asks for the product, saved as typed, monthly until 6 months then every 3 months', async () => {
