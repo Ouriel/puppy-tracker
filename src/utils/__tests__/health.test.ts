@@ -104,8 +104,9 @@ describe('Health Passport — French Veterinary Protocol & Dataset Test Suite', 
     expect(nextDue).toBe('2026-06-22');
   });
 
-  it('calculates 12-month Leptospirose booster date', () => {
-    const nextDue = calculateNextVaccineBooster('2026-05-22', 'Leptospirose');
+  it('calculates 12-month Leptospirose booster date after an earlier L4 dose', () => {
+    const earlierL4: HealthRecord = { id: 'l4-1', householdId: 'hh-001', puppyId: 'pup-pistache', type: 'vaccination', name: 'L4 (Leptospirose 4 souches)', date: '2025-05-22', boosterDate: '2026-05-22' };
+    const nextDue = calculateNextVaccineBooster('2026-05-22', 'Leptospirose', undefined, [earlierL4]);
     expect(nextDue).toBe('2027-05-22');
   });
 
@@ -227,8 +228,8 @@ describe('Health Passport — French Veterinary Protocol & Dataset Test Suite', 
     for (const typedName of ['CHPPi sans L4', 'Nobivac DHPPi', 'Eurican DAPPi']) {
       expect(calculateNextVaccineBooster('2026-07-22', typedName, '2025-01-22')).toBe('2029-07-22');
     }
-    // An L4-only name stays L4
-    expect(calculateNextVaccineBooster('2026-03-02', 'Lepto L4', '2026-01-05')).toBe('2027-03-02');
+    // An L4-only name stays L4: its first dose +4 weeks (primary course)
+    expect(calculateNextVaccineBooster('2026-03-02', 'Lepto L4', '2026-01-05')).toBe('2026-03-30');
 
     const combo: HealthRecord = { id: 'combo', householdId: 'hh-001', puppyId: 'pup-pistache', type: 'vaccination', name: 'CHPPi / DAPPi + L4 (Eurican / Nobivac / Versican / Canigen)', date: '2026-07-22', boosterDate: '2027-07-22' };
     const typed: HealthRecord = { ...combo, id: 'typed', name: 'Nobivac DHPPi + L4', date: '2027-07-20', boosterDate: '2028-07-20' };
@@ -378,7 +379,8 @@ describe('Suggested next dates (pre-fill review items 11, 12, 13; TZ=Europe/Pari
 
     it('other vaccines keep their own interval, whatever the age', () => {
       expect(calculateNextVaccineBooster('2026-03-02', 'Rage', birthDate)).toBe('2027-03-02');
-      expect(calculateNextVaccineBooster('2026-03-02', 'l4', birthDate)).toBe('2027-03-02');
+      const earlierL4: HealthRecord = { id: 'l4-1', householdId: 'hh-001', puppyId: 'pup-pistache', type: 'vaccination', name: 'l4', date: '2026-02-02', boosterDate: '2026-03-02' };
+      expect(calculateNextVaccineBooster('2026-03-02', 'l4', birthDate, [earlierL4])).toBe('2027-03-02');
     });
 
     it('with no birth date, a CHPPi-family dose suggests +12 months, as before', () => {
@@ -622,5 +624,109 @@ describe('antiparasitics renew only what they protect from (Bravecto and Milpro 
   it('Milpro is a wormer on the age-based schedule: monthly before 6 months, then every 3 months', () => {
     expect(calculateNextAntiparasiticDate('2026-08-22', 'Milpro', '2026-03-27')).toBe('2026-09-22');
     expect(calculateNextAntiparasiticDate('2026-12-27', 'Milpro', '2026-03-27')).toBe('2027-03-27');
+  });
+});
+
+describe('Vaccine and product names, primary courses (review 2026-12-13)', () => {
+  const shot = (id: string, name: string, date: string, boosterDate: string): HealthRecord => ({ id, householdId: 'hh-1', puppyId: 'pup-1', type: 'vaccination', name, date, boosterDate });
+  const dose = (id: string, name: string, date: string, boosterDate: string): HealthRecord => ({ id, householdId: 'hh-1', puppyId: 'pup-1', type: 'deworming', name, productName: name, date, boosterDate });
+  const atParisTime = (iso: string, check: () => void) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(iso));
+    try {
+      check();
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+
+  it('a typed "Nobivac Pi" (parainfluenza) or "Eurican P" is not a piroplasmosis shot: the Piroplasmose line stays in "À faire"', () => {
+    const piro = shot('piro', 'Piroplasmose (Eurican Piro / Nobivac Piro)', '2026-01-15', '2027-01-15');
+    atParisTime('2027-03-01T10:00:00+01:00', () => {
+      for (const typedName of ['Nobivac Pi', 'Eurican P']) {
+        const typed = shot('typed', typedName, '2026-06-01', '2027-06-01');
+        expect(getHealthRecordStatus(piro, [piro, typed]), typedName).toBe('overdue');
+        expect(getNextDue([piro, typed]).map((item) => item.record.id)).toEqual(['piro', 'typed']);
+      }
+    });
+  });
+
+  it('a single typed word still matches the start of an alias word: "Lepto" is L4, "DHPP" the CHPPi family', () => {
+    expect(calculateNextVaccineBooster('2026-07-22', 'Lepto', undefined, [shot('l4', 'L4 (Leptospirose 4 souches)', '2025-07-22', '2026-07-22')])).toBe('2027-07-22');
+    expect(calculateNextVaccineBooster('2026-05-22', 'DHPP', '2026-03-22')).toBe('2026-06-22');
+  });
+
+  it('a name saying L4 is never a viral-only vaccine: "Vanguard Plus 5 L4" at 18 months is yearly and renews the L4 line', () => {
+    const l4 = shot('l4', 'L4 (Leptospirose 4 souches)', '2026-01-15', '2027-01-15');
+    expect(calculateNextVaccineBooster('2026-07-22', 'Vanguard Plus 5 L4', '2025-01-22', [l4])).toBe('2027-07-22');
+    const typed = shot('typed', 'Vanguard Plus 5 L4', '2026-07-22', '2027-07-22');
+    atParisTime('2027-03-01T10:00:00+01:00', () => expect(getHealthRecordStatus(l4, [l4, typed])).toBe('fulfilled'));
+  });
+
+  it('a CHPPi-family name that does not say L4 is the viral-only vaccine, whatever its brand, and never renews the L4 line; "L4R" says L4', () => {
+    for (const typedName of ['DHPPi', 'CHPPi', 'DAPPi', 'Versican DHPPi', 'Canigen DHPPi', 'Nobivac DHPPi']) {
+      expect(calculateNextVaccineBooster('2026-07-22', typedName, '2025-01-22'), typedName).toBe('2029-07-22');
+    }
+    expect(calculateNextVaccineBooster('2026-07-22', 'Versican Plus DHPPi/L4R', '2025-01-22')).toBe('2027-07-22');
+    expect(calculateNextVaccineBooster('2026-07-22', 'Nobivac', '2025-01-22')).toBe('2027-07-22'); // a brand alone: CHPPi + L4
+    const l4 = shot('l4', 'L4 (Leptospirose 4 souches)', '2026-03-01', '2027-03-01');
+    const dhppi = shot('dhppi', 'DHPPi', '2026-07-22', '2029-07-22');
+    atParisTime('2026-12-13T10:00:00+01:00', () => expect(getNextDue([l4, dhppi]).map((item) => item.record.id)).toEqual(['l4', 'dhppi']));
+  });
+
+  it('L4 or Piroplasmose with no earlier dose: +4 weeks, the primary course\'s 2nd dose; then yearly', () => {
+    expect(calculateNextVaccineBooster('2026-09-01', 'L4 (Leptospirose 4 souches)', '2025-01-22')).toBe('2026-09-29');
+    expect(calculateNextVaccineBooster('2026-09-01', 'Piroplasmose (Eurican Piro / Nobivac Piro)', '2025-01-22')).toBe('2026-09-29');
+    const firstL4 = shot('l4-1', 'L4 (Leptospirose 4 souches)', '2026-09-01', '2026-09-29');
+    expect(calculateNextVaccineBooster('2026-09-29', 'L4 (Leptospirose 4 souches)', '2025-01-22', [firstL4])).toBe('2027-09-29');
+    // A CHPPi + L4 shot holds L4: an L4 booster after it is yearly
+    const combo = shot('combo', 'CHPPi / DAPPi + L4 (Eurican / Nobivac / Versican / Canigen)', '2025-09-01', '2026-09-01');
+    expect(calculateNextVaccineBooster('2026-09-01', 'L4 (Leptospirose 4 souches)', '2025-01-22', [combo])).toBe('2027-09-01');
+    // Only an earlier dose counts: the same day's, or a later one, does not
+    expect(calculateNextVaccineBooster('2026-09-01', 'L4 (Leptospirose 4 souches)', '2025-01-22', [{ ...firstL4, date: '2026-09-01' }])).toBe('2026-09-29');
+    // Rabies has no 2-dose primary course
+    expect(calculateNextVaccineBooster('2026-09-01', 'Rage', '2025-01-22')).toBe('2027-09-01');
+  });
+
+  it('each product named in a protocol entry is that product: "Milprazon", "Drontal Chiot", "Strantel"', () => {
+    for (const typedName of ['Milprazon', 'Milprazikan', 'Drontal Chiot', 'Strantel', 'Biocanina']) {
+      expect(getProtections({ type: 'deworming', name: typedName }), typedName).toEqual(['worms']);
+    }
+    expect(calculateNextAntiparasiticDate('2026-11-01', 'Milprazon', '2026-09-01')).toBe('2026-11-15');
+    const drontal = dose('drontal', 'Drontal Chiot', '2026-09-01', '2026-10-01');
+    const milpro = dose('milpro', 'Milpro', '2026-10-01', '2026-11-01');
+    expect(getHealthRecordStatus(drontal, [drontal, milpro])).toBe('fulfilled');
+  });
+
+  it('Stronghold Plus is a cat product: the dog list says Stronghold only, and an older "Stronghold / Stronghold Plus" record is still Stronghold', () => {
+    const stronghold = getHealthProtocols().antiparasitics.find((product) => product.id === 'stronghold')!;
+    expect(stronghold.name).toBe('Stronghold');
+    expect(stronghold.activeIngredients).not.toMatch(/sarolaner/i);
+    expect(getProtections({ type: 'deworming', name: 'Stronghold / Stronghold Plus' })).toEqual(['worms']);
+  });
+
+  it('Advocate and Stronghold suggest +1 month at any age, even under 12 weeks', () => {
+    expect(calculateNextAntiparasiticDate('2026-03-02', 'Advocate (Pipette Spot-on)', '2026-01-05')).toBe('2026-04-02');
+    expect(calculateNextAntiparasiticDate('2026-08-31', 'Stronghold', '2026-01-05')).toBe('2026-09-30');
+  });
+
+  it('a product typed under "Autre…" under 12 weeks suggests +1 month, not +14 days', () => {
+    expect(calculateNextAntiparasiticDate('2026-03-02', 'Vermifuge maison', '2026-01-05')).toBe('2026-04-02');
+  });
+
+  it('born on 31 August: 28 February is 6 months (adult rules), 27 February still a puppy dose', () => {
+    expect(calculateNextVaccineBooster('2026-02-28', 'chppi_l4', '2025-08-31')).toBe('2027-02-28');
+    expect(calculateNextVaccineBooster('2026-02-27', 'chppi_l4', '2025-08-31')).toBe('2026-08-31');
+    expect(calculateNextAntiparasiticDate('2026-02-28', 'Milpro', '2025-08-31')).toBe('2026-05-28');
+    expect(calculateNextAntiparasiticDate('2026-02-27', 'Milpro', '2025-08-31')).toBe('2026-03-27');
+  });
+
+  it('an adult dog on combo then L4-alone boosters: only the latest L4 line is listed (an L4 booster renews the combo)', () => {
+    const records = [
+      shot('combo', 'CHPPi / DAPPi + L4 (Eurican / Nobivac / Versican / Canigen)', '2026-06-01', '2027-06-01'),
+      shot('l4-a', 'L4 (Leptospirose 4 souches)', '2027-06-01', '2028-06-01'),
+      shot('l4-b', 'L4 (Leptospirose 4 souches)', '2028-06-01', '2029-06-01'),
+    ];
+    atParisTime('2029-06-01T10:00:00+02:00', () => expect(getNextDue(records).map((item) => [item.record.id, item.urgency])).toEqual([['l4-b', 'soon']]));
   });
 });

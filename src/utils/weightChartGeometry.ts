@@ -105,7 +105,7 @@ export function buildWeightChartGeometry(input: WeightChartInput) {
   // From the right: the last label carries the unit (end-anchored near the edge); a label that would come within 6 px of
   // the next one is left out, so an older dog's crowded months never run together
   const xTicks: Array<{ months: number; x: number; anchor: 'middle' | 'end'; labelLeft: number }> = [];
-  (isZoomed ? [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 18, 24] : [2, 3, 4, 6, 9, 12, 15, 18, 24])
+  (isZoomed ? [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 18, 24] : [2, 3, 4, 6, 9, 12, 15, 18, 24, 36, 48, 60, 72, 84, 96, 120, 144, 168])
     .filter((months) => months * WEEKS_PER_MONTH >= startWeeks && months * WEEKS_PER_MONTH <= endWeeks)
     .reverse()
     .forEach((months) => {

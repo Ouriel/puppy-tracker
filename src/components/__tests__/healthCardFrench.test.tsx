@@ -215,6 +215,14 @@ describe('weight card units (backlog item 3)', () => {
   const renderWeightCard = () =>
     render(<DogHealthSummary profile={puppy} activities={[]} weightActivities={weighIns} healthRecords={[]} onOpenHealthPassport={vi.fn()} />);
 
+  it('a breed the app does not know, no adult weight typed, no weigh-in: no made-up adult range or current weight', async () => {
+    const container = await render(
+      <DogHealthSummary profile={{ ...puppy, breed: 'Unknown Breed', birthDate: '2026-08-01', expectedAdultWeightKg: undefined }} activities={[]} weightActivities={[]} healthRecords={[]} onOpenHealthPassport={vi.fn()} />
+    );
+    expect(container.textContent).not.toMatch(new RegExp(`${fr.health.estAdult} \\d`));
+    expect(container.textContent).not.toMatch(/~\d/);
+  });
+
   it('in French, ages read "sem." and the daily gain "g/j"', async () => {
     const container = await renderWeightCard();
 

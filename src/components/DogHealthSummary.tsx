@@ -45,17 +45,19 @@ export const DogHealthSummary: React.FC<DogHealthSummaryProps> = React.memo(({
   // Extract weight metrics (Last Logged, Assumed Current, Probable Adult Range via empirical trajectory)
   const weightData = useMemo(() => {
     // The passport chart's model: a weigh-in that looks like a typo stays out until edited
-    const { trusted, projection, effective, pace } = getWeightChartModel(weightActivities, profile);
+    const { trusted, projection, effective, pace, bandAdultKg } = getWeightChartModel(weightActivities, profile);
     const lastEntry = trusted.length > 0 ? trusted[trusted.length - 1] : null;
     const lastLogDateStr = lastEntry ? formatShortDate(lastEntry.timestamp, lang as 'en' | 'fr') : null;
     const lastLogAgeWeeks = lastEntry && profile.birthDate ? getPuppyAge(profile.birthDate, lastEntry.timestamp).weeks : null;
 
+    // A breed the app does not know, no adult weight typed and no weigh-in: the adult and today's figures would be made up (the passport chart hides them too)
+    const isMadeUp = bandAdultKg === null && !lastEntry;
     return {
       lastWeightKg: effective.lastLoggedWeight,
       lastLogDateStr,
       lastLogAgeWeeks,
-      assumedCurrentKg: effective.estimatedCurrentWeight,
-      adultRangeStr: formatKgRange(projection.minAdultKg, projection.maxAdultKg, lang),
+      assumedCurrentKg: isMadeUp ? null : effective.estimatedCurrentWeight,
+      adultRangeStr: isMadeUp ? '—' : formatKgRange(projection.minAdultKg, projection.maxAdultKg, lang),
       pace,
     };
   }, [weightActivities, profile, lang]);
@@ -170,7 +172,7 @@ export const DogHealthSummary: React.FC<DogHealthSummaryProps> = React.memo(({
                     </span>
                   )}
                 </div>
-                <div className="font-extrabold text-pink-400">~{formatKg(weightData.assumedCurrentKg, lang)}</div>
+                <div className="font-extrabold text-pink-400">{weightData.assumedCurrentKg === null ? '—' : `~${formatKg(weightData.assumedCurrentKg, lang)}`}</div>
                 <div className="text-xs text-slate-400 mt-0.5 break-words">
                   {t.dashboard.today} {t.health.ageInWeeks.replace('{weeks}', String(ageInfo.weeks))}
                 </div>

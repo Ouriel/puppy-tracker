@@ -101,7 +101,7 @@ export const VaccineSection: React.FC<VaccineSectionProps> = ({
   const vetClinic = customVetClinic ?? (vaccinations.find((vaccine) => vaccine.vetClinic?.trim())?.vetClinic || '');
 
   // From her age on the injection day, not today's: shots are often entered weeks later
-  const autoNextVaccineDate = administeredDate && savedVaccineName ? calculateNextVaccineBooster(administeredDate, savedVaccineName, activePuppy.birthDate) : '';
+  const autoNextVaccineDate = administeredDate && savedVaccineName ? calculateNextVaccineBooster(administeredDate, savedVaccineName, activePuppy.birthDate, vaccinations) : '';
 
   const nextDueDate = customNextDueDate !== null ? customNextDueDate : autoNextVaccineDate;
   const today = formatLocalDate();
@@ -110,7 +110,7 @@ export const VaccineSection: React.FC<VaccineSectionProps> = ({
   // The edit form keeps the stored next date (often set by the vet): only a changed date or vaccine offers this one
   const editedVaccine = vaccinations.find((vaccine) => vaccine.id === editingVaccineId);
   const suggestedEditBoosterDate = editedVaccine && editVaccineDate && savedEditName && (editVaccineDate !== editedVaccine.date || savedEditName !== editedVaccine.name)
-    ? calculateNextVaccineBooster(editVaccineDate, savedEditName, activePuppy.birthDate)
+    ? calculateNextVaccineBooster(editVaccineDate, savedEditName, activePuppy.birthDate, vaccinations.filter((vaccine) => vaccine.id !== editingVaccineId))
     : '';
   // 'Rage du 1 juil.': names a row's buttons
   const rowName = (vaccine: HealthRecord) => t.health.recordOn.replace('{name}', getRecordShortName(vaccine, lang)).replace('{date}', formatShortDate(vaccine.date, lang));

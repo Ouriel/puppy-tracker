@@ -213,13 +213,13 @@
     },
     {
       "id": "stronghold",
-      "name": "Stronghold / Stronghold Plus",
+      "name": "Stronghold",
       "category": "worms_fleas",
       "minAgeWeeks": 6,
       "minWeightKg": 1.25,
       "intervalMonths": 1,
       "frequencyType": "monthly",
-      "activeIngredients": "Sélamectine (+ Sarolaner)"
+      "activeIngredients": "Sélamectine"
     },
     {
       "id": "bravecto",
