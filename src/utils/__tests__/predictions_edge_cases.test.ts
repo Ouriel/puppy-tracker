@@ -98,7 +98,7 @@ describe('B3: a 04:xx night potty neither ends the night nor anchors the morning
   });
 });
 
-describe('B4: one night target for the pee card, the break kept 30 min', () => {
+describe('B4: one night target for the pee card, the break kept until it is logged', () => {
   const pee = logAt('pee', '2026-08-15', '21:10');
 
   it('2-month puppy, pee at 21:10: the 01:10 break is already shown in the evening', () => {
@@ -116,12 +116,12 @@ describe('B4: one night target for the pee card, the break kept 30 min', () => {
     expect(result.peeUrgency).toBe('soon');
   });
 
-  it('31 min after the break is due: the morning outing', () => {
+  it('31 min after the break is due: still "due now" (amber) until a pee is logged, 05:00 at the latest (owner, 2026-12-13)', () => {
     const result = predictAt([pee], twoMonthsOld, '2026-08-16', '01:41', NIGHT_22_TO_07);
 
-    expect(result.peeReason).toBe('Morning outing (~07:00)');
-    expect(at(result.nextPeeExpectedAt!)).toBe('2026-08-16 07:00');
-    expect(result.peeUrgency).toBe('safe');
+    expect(result.peeReason).toBe('Night mode: Young puppy mid-night potty break');
+    expect(at(result.nextPeeExpectedAt!)).toBe('2026-08-16 01:41');
+    expect(result.peeUrgency).toBe('soon');
   });
 
   // A 3-month puppy gets no break: P5 (break under 4 months) stays on hold, see the late walks in P5 below
@@ -165,13 +165,14 @@ describe('P5: one mid-night break a night, before 05:00, under 2.5 months', () =
     expect(result.peeReason).toBe('Morning outing (~07:00)');
   });
 
-  // The break card turns amber 20 min before it is due: a break logged then, 3 h 40 after the pee, is the break
-  it.each(['23:25', '23:45'])('an early night: break logged at %s (pre-bed pee 19:45), no 2nd break', (breakTime) => {
+  // A break is after midnight: a pee before it, 4 h after a 19:45 one, is the household's last walk (owner, 2026-12-13)
+  it.each(['23:25', '23:45'])('an early night: a pee at %s (pre-bed pee 19:45) is the last walk: the break comes 4 h after it', (lastWalk) => {
     const earlyNight: SleepSchedule = { bedtimeHour: 19.75, wakeupHour: 7, bedtimeStr: '19:45', wakeupStr: '07:00' };
-    const logs = [logAt('pee', '2026-08-15', '19:45'), logAt('pee', '2026-08-15', breakTime)];
+    const logs = [logAt('pee', '2026-08-15', '19:45'), logAt('pee', '2026-08-15', lastWalk)];
     const result = predictAt(logs, twoMonthsOld, '2026-08-15', '23:55', earlyNight);
 
-    expect(result.peeReason).toBe('Morning outing (~07:00)');
+    expect(result.peeReason).toBe('Night mode: Young puppy mid-night potty break');
+    expect(at(result.nextPeeExpectedAt!)).toBe(`2026-08-16 0${Number(lastWalk.slice(0, 2)) - 20}:${lastWalk.slice(3)}`);
   });
 
   // The card asks for the break from 3 h 40 after the last pee (amber) to 4 h 30 (its 30 min 'due now')
@@ -278,7 +279,7 @@ describe('P5: one mid-night break a night, before 05:00, under 2.5 months', () =
     expect(predictAt(logs, twoMonthsOld, '2026-08-15', '18:00').sleepSchedule?.bedtimeStr).toBe('00:40');
   });
 
-  it('breaks logged at 23:45 every night (pre-bed pee 19:45) are not the bedtime either: bedtime 19:45', () => {
+  it('pees at 19:45 and 23:45 every night: the 23:45 one is the last walk, so the bedtime (a break is after midnight)', () => {
     const logs = daysFrom('2026-08-08', 8).flatMap((day) => [
       logAt('pee', day, '07:00'),
       logAt('food', day, '07:30', { quantityGrams: 60 }),
@@ -290,8 +291,9 @@ describe('P5: one mid-night break a night, before 05:00, under 2.5 months', () =
     ]);
     const result = predictAt(logs, twoMonthsOld, '2026-08-15', '21:00');
 
-    expect(result.sleepSchedule?.bedtimeStr).toBe('19:45');
-    expect(result.peeReason).toBe(BREAK);
+    expect(result.sleepSchedule?.bedtimeStr).toBe('23:45');
+    // Before the last walk, the day's interval, not night mode
+    expect(result.peeMode).not.toBe('night_sleep');
   });
 
   it('a pre-bed walk at 22:30, 3 h 30 after the last log, is the bedtime, not a break', () => {
@@ -722,4 +724,56 @@ it('the post-meal pee card\'s baseline is the card without the meal: "Before bed
   const withMeal = predictAt([...logs, logAt('food', '2026-09-15', '20:40', { quantityGrams: 60 })], threeMonthsOld, '2026-09-15', '20:45', NIGHT_22_TO_07);
   expect(withMeal.peeMode).toBe('post_meal_override');
   expect(withMeal.standardPeeExpectedAt).toEqual(withoutMeal.nextPeeExpectedAt);
+});
+
+describe('Owner follow-ups (2026-12-13): night potties, early bedtimes, missed breaks, evening poops', () => {
+  const everyTwoHours = (days: string[]) => days.flatMap((day) => ['07:00', '09:00', '11:00', '13:00', '15:00', '17:00', '19:00', '21:00'].map((clock) => logAt('pee', day, clock)));
+  const twoMonthsOn = (day: string) => ({ ...PISTACHE, birthDate: addDays(day, -61) });
+
+  it('a night pee at 04:10 leaves the wake-up card on the morning pee, as one at 03:50 does, not 51 min overdue', () => {
+    const history = everyTwoHours(daysFrom('2026-08-12', 3));
+    for (const nightPee of ['03:50', '04:10']) {
+      const result = predictAt([...history, logAt('pee', '2026-08-15', nightPee)], twoMonthsOn('2026-08-15'), '2026-08-15', '07:01', NIGHT_22_TO_07);
+      expect([result.peeReason, at(result.nextPeeExpectedAt!)], nightPee).toEqual(['First pee of the day (~07:00)', '2026-08-15 07:00']);
+    }
+    // Once the household is up and logs the morning pee, the interval runs from it
+    const logs = [...history, logAt('pee', '2026-08-15', '04:10'), logAt('pee', '2026-08-15', '07:05')];
+    expect(at(predictAt(logs, twoMonthsOn('2026-08-15'), '2026-08-15', '07:10', NIGHT_22_TO_07).nextPeeExpectedAt!)).toBe('2026-08-15 09:05');
+  });
+
+  it('a young puppy walked at 18:00 and 22:00 every day: bedtime 22:00, the 22:00 walk is the last one, not a night break', () => {
+    const logs = daysFrom('2026-08-08', 8).flatMap((day) => ['07:00', '09:00', '11:00', '13:00', '15:00', '18:00', '22:00'].map((clock) => logAt('pee', day, clock)));
+    const puppy = twoMonthsOn('2026-08-15');
+
+    expect(predictAt(logs, puppy, '2026-08-15', '20:00').sleepSchedule?.bedtimeStr).toBe('22:00');
+    // Not night mode at 20:00: the card asks for the walk, not a 22:00 "break" (night mode from 18:05 locked the 18:00 bedtime)
+    expect(predictAt(logs, puppy, '2026-08-15', '20:00').peeMode).toBe('daytime_baseline');
+    // After the 22:00 walk: one break, 4 h later
+    const afterLastWalk = predictAt(logs, puppy, '2026-08-15', '22:05');
+    expect([afterLastWalk.peeReason, at(afterLastWalk.nextPeeExpectedAt!)]).toEqual(['Night mode: Young puppy mid-night potty break', '2026-08-16 02:00']);
+  });
+
+  it('a young puppy not logged since 19:00 keeps its break "due now" (amber) until 05:00, not a calm 07:00 twelve hours on', () => {
+    const logs = [logAt('pee', '2026-08-15', '17:00'), logAt('pee', '2026-08-15', '19:00')];
+    const puppy = twoMonthsOn('2026-08-15');
+    for (const [day, clock] of [['2026-08-15', '23:31'], ['2026-08-16', '02:00'], ['2026-08-16', '04:59']] as const) {
+      const result = predictAt(logs, puppy, day, clock, NIGHT_22_TO_07);
+      expect([result.peeReason, at(result.nextPeeExpectedAt!), result.peeUrgency], clock).toEqual(['Night mode: Young puppy mid-night potty break', `${day} ${clock}`, 'soon']);
+    }
+    const atFive = predictAt(logs, puppy, '2026-08-16', '05:01', NIGHT_22_TO_07);
+    expect([atFive.peeReason, at(atFive.nextPeeExpectedAt!)]).toEqual(['Morning outing (~07:00)', '2026-08-16 07:00']);
+  });
+
+  it('an adult that poops once a day at about 18:00: the card waits for its usual time, never red all day', () => {
+    const adultDog = { ...PISTACHE, birthDate: '2025-06-10', targetMealsPerDay: 2 };
+    const day = (date: string) => [logAt('pee', date, '07:00'), logAt('pee', date, '12:00'), logAt('pee', date, '18:00'), logAt('poop', date, '18:05'), logAt('pee', date, '22:00')];
+    const logs = [...daysFrom('2026-08-10', 4).flatMap(day), logAt('pee', '2026-08-14', '07:00'), logAt('pee', '2026-08-14', '12:00')];
+    for (const clock of ['08:00', '12:30']) {
+      const result = predictAt(logs, adultDog, '2026-08-14', clock);
+      expect([result.poopReason, at(result.nextPoopExpectedAt!), result.poopUrgency], clock).toEqual(['First poop of the day (~18:05)', '2026-08-14 18:05', 'safe']);
+    }
+    // After its poop, tomorrow's: still its own time, not a "morning outing" at 18:05
+    const afterPoop = predictAt([...logs, logAt('pee', '2026-08-14', '18:00'), logAt('poop', '2026-08-14', '18:05')], adultDog, '2026-08-14', '18:30');
+    expect([afterPoop.poopReason, at(afterPoop.nextPoopExpectedAt!)]).toEqual(['First poop of the day (~18:05)', '2026-08-15 18:05']);
+  });
 });
