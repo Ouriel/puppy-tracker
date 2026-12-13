@@ -15,7 +15,7 @@ import { printHealthPassportReport, exportHealthPassportToCSV } from '../utils/e
 import { getUnifiedWeightEntries } from '../utils/weight';
 import { getPuppyAge } from '../utils/predictions';
 import { useCloseOnOutsidePress } from '../hooks/useCloseOnOutsidePress';
-import { getOpenProtections, getProtections } from '../utils/health';
+import { getOpenProtections, getProtections, getTapewormDue, isTapewormDue } from '../utils/health';
 
 interface CarnetDeSanteViewProps {
   activePuppy: PuppyProfile | null;
@@ -39,6 +39,8 @@ interface CarnetDeSanteViewProps {
  * Plus whose flea part a Bravecto renewed: the worm dose may be another product), then null, none picked.
  */
 function doneDewormingName(record: HealthRecord, dewormingLogs: HealthRecord[]): string | null {
+  // The tapeworm line: its last tapeworm product (Milpro), or none picked before the first one
+  if (isTapewormDue(record.id)) return record.name || null;
   const openProtections = getOpenProtections(record, dewormingLogs);
   if (openProtections && openProtections.length < (getProtections(record)?.length ?? 0)) return null;
   return record.productName || record.name;
@@ -99,7 +101,9 @@ export const CarnetDeSanteView: React.FC<CarnetDeSanteViewProps> = ({
   );
   const vaccinations = useMemo(() => puppyRecords.filter((record) => record.type === 'vaccination'), [puppyRecords]);
   const dewormingLogs = useMemo(() => puppyRecords.filter((record) => record.type === 'deworming'), [puppyRecords]);
-  const doneRecord = useMemo(() => puppyRecords.find((record) => record.id === doneRequest.recordId), [puppyRecords, doneRequest.recordId]);
+  const doneRecord = useMemo(() => puppyRecords.find((record) => record.id === doneRequest.recordId)
+    ?? (isTapewormDue(doneRequest.recordId) && activePuppy ? getTapewormDue(puppyRecords, activePuppy) ?? undefined : undefined),
+  [puppyRecords, doneRequest.recordId, activePuppy]);
 
   const handleDone = useCallback((record: HealthRecord) => {
     setDoneRequest((previous) => ({ recordId: record.id, count: previous.count + 1 }));
@@ -244,7 +248,7 @@ export const CarnetDeSanteView: React.FC<CarnetDeSanteViewProps> = ({
           {/* What is due, first: the dashboard card shows the same list */}
           <Card className="bg-slate-900 border border-slate-800 text-slate-100 shadow-xl">
             <Card.Content className="p-4 sm:p-6">
-              <HealthDueList records={puppyRecords} dogName={activePuppy.name} onDone={handleDone} headingLevel={2} />
+              <HealthDueList records={puppyRecords} dogName={activePuppy.name} puppy={activePuppy} onDone={handleDone} headingLevel={2} />
             </Card.Content>
           </Card>
 

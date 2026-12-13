@@ -620,8 +620,10 @@ describe('Carnet add and edit forms (pre-fill review items 11, 12, 23, 35-38)', 
     await renderAppAt('/');
     await settleUntil(() => document.body.textContent!.includes(en.health.summaryTitle));
 
-    // The rules would give 26 May (+1 month at 8 weeks) and 17 May (+14 days at 9 weeks)
-    expect(toDoText()).toContain(en.health.nothingDue);
+    // The rules would give 26 May (+1 month at 8 weeks) and 17 May (+14 days at 9 weeks). Only the tapeworm line: Rex is past
+    // 6 months and the puppy Drontal has no tapeworm drug
+    expect(toDoText()).toContain(en.health.treatments.tapeworms);
+    expect(toDoText()).not.toMatch(/Drontal|CHPPi/);
     expect(document.body.textContent).not.toMatch(/2026-05-26|2026-05-17|May 26|May 17/);
   });
 

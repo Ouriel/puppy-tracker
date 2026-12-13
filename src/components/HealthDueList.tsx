@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pill, Syringe } from 'lucide-react';
-import type { HealthRecord, HealthRecordsLoadState } from '../types';
+import type { HealthRecord, HealthRecordsLoadState, PuppyProfile } from '../types';
 import { useI18n } from '../i18n';
 import { getDueTreatment, getNextDue, getRecordShortName } from '../utils/health';
 import { formatShortDate } from '../utils/date';
@@ -10,16 +10,17 @@ import { AddToCalendarButton } from './common/AddToCalendarButton';
 interface HealthDueListProps {
   records: HealthRecord[]; // one dog's vaccinations and dewormings
   dogName: string;
+  puppy?: Pick<PuppyProfile, 'id' | 'birthDate'>; // its birth date adds the tapeworm line from 6 months (getTapewormDue)
   state?: HealthRecordsLoadState; // skeleton rows while loading, one line once no load worked: never "nothing due" for unknown records
   onDone?: (record: HealthRecord) => void; // a line's "Done": its add form, with that vaccine or product and today's date
   headingLevel?: 2 | 3; // 2 on the passport, under its h1; 3 (default) in the dashboard card, under its h2
 }
 
 /** "À faire": every open next date, overdue first. The passport and the dashboard card both show it, so they never disagree. */
-export const HealthDueList: React.FC<HealthDueListProps> = ({ records, dogName, state = 'loaded', onDone, headingLevel = 3 }) => {
+export const HealthDueList: React.FC<HealthDueListProps> = ({ records, dogName, puppy, state = 'loaded', onDone, headingLevel = 3 }) => {
   const { t, lang } = useI18n();
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
-  const dueItems = getNextDue(records);
+  const dueItems = getNextDue(records, puppy);
 
   return (
     <section className="space-y-2" aria-busy={state === 'loading' || undefined}>
@@ -37,14 +38,16 @@ export const HealthDueList: React.FC<HealthDueListProps> = ({ records, dogName, 
         <ul className="divide-y divide-slate-800">
           {dueItems.map(({ record, urgency, protections }) => {
             const Icon = record.type === 'vaccination' ? Syringe : Pill;
+            // The tapeworm line before any tapeworm dose has no product: its treatment word alone
+            const shortName = getRecordShortName(record, lang);
             return (
               <li key={record.id} className="flex flex-wrap items-center gap-2 min-h-11 py-1.5">
                 <Icon className={`w-4 h-4 shrink-0 ${record.type === 'vaccination' ? 'text-teal-400' : 'text-amber-400'}`} aria-hidden="true" />
                 <div className="min-w-[4.5rem] flex-1">
                   {/* An antiparasitic's line says what is due ("Vermifuge · Credelio Plus"): a wormer and a flea product each have one */}
                   <div className="text-xs font-bold text-slate-100 line-clamp-2 break-words">
-                    {protections && <span className="text-amber-300">{t.health.treatments[getDueTreatment(protections)]} · </span>}
-                    {getRecordShortName(record, lang)}
+                    {protections && <span className="text-amber-300">{t.health.treatments[getDueTreatment(protections)]}{shortName && ' · '}</span>}
+                    {shortName}
                   </div>
                   <div className="text-xs text-slate-400">{formatShortDate(record.boosterDate!, lang)}</div>
                 </div>
@@ -57,7 +60,9 @@ export const HealthDueList: React.FC<HealthDueListProps> = ({ records, dogName, 
                       type="button"
                       onClick={() => onDone(record)}
                       // Named after its row, like the calendar button: 'Fait : Credelio Plus du 10 sept.'
-                      aria-label={`${t.health.markDone}${t.common.colon} ${t.health.recordOn.replace('{name}', getRecordShortName(record, lang)).replace('{date}', formatShortDate(record.date, lang))}`}
+                      aria-label={`${t.health.markDone}${t.common.colon} ${shortName
+                        ? t.health.recordOn.replace('{name}', shortName).replace('{date}', formatShortDate(record.date, lang))
+                        : t.health.treatments[getDueTreatment(protections!)]}`}
                       className="min-h-11 min-w-11 px-2.5 flex items-center justify-center text-xs font-bold text-teal-300 hover:text-white hover:bg-slate-800 rounded-lg border border-slate-800 bg-slate-950 transition-colors shrink-0"
                     >
                       {t.health.markDone}

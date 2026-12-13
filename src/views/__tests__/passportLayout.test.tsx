@@ -74,7 +74,9 @@ const isBefore = (first: Element, second: Element) => Boolean(first.compareDocum
 
 describe('"À faire" comes first: every open next date, overdue first (C6), short names (C8)', () => {
   // Each line ends on its "Fait" button
+  // Rex is past 6 months and its Credelio Plus has no tapeworm drug: the tapeworm line, due since 1 Sept
   const expectedLines = [
+    `Vermifuge ténias1 sept.${fr.potty.overdue}${fr.health.markDone}`,
     `Rage1 oct.${fr.potty.overdue}${fr.health.markDone}`,
     `Tout-en-un · Credelio Plus20 oct.${fr.potty.dueSoon}${fr.health.markDone}`,
     `CHPPi + L41 juil. 2027${fr.health.statusUpToDate}${fr.health.markDone}`,

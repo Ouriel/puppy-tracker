@@ -126,7 +126,12 @@ describe('health passport', () => {
   it('the deworming\'s button downloads the deworming\'s next date: none for a renewed deworming or one with no next date', async () => {
     const container = await renderPassport([noNextDate, renewedDeworming, dueDeworming]);
 
-    expect(calendarButtons(container)).toHaveLength(2);
+    // The Credelio Plus in "À faire" and on its row, and the tapeworm line (the renewed Milbemax's praziquantel, + 3 months)
+    expect(calendarButtons(container).map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Ajouter au calendrier\u00a0: Credelio Plus du 1 oct.',
+      'Ajouter au calendrier\u00a0: Milbemax du 1 sept.',
+      'Ajouter au calendrier\u00a0: Credelio Plus du 1 oct.',
+    ]);
     await act(async () => calendarButtons(container)[0].click());
 
     expect((await blobs[0].text()).replace(/\r\n /g, '')).toContain('SUMMARY:Rex\u00a0: antiparasitaire tout-en-un à faire');

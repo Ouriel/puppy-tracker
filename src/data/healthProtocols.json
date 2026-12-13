@@ -148,7 +148,7 @@
       "intervalMonthsPuppy": 1,
       "intervalMonthsAdult": 3,
       "frequencyType": "esccap_age_based",
-      "activeIngredients": "Pyrantel + Febantel (+ Praziquantel)"
+      "activeIngredients": "Pyrantel + Febantel"
     },
     {
       "id": "panacur",

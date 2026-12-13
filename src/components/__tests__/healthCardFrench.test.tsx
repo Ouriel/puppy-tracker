@@ -88,7 +88,8 @@ describe('dashboard health card, in French (backlog item 1)', () => {
       record({ id: 'hr-dose', type: 'deworming', name: 'Credelio Plus', productName: 'Credelio Plus', date: '2026-09-10', boosterDate: '2026-10-10' }),
     ]);
 
-    expect(dueLines(container)).toEqual([`Tout-en-un · Credelio Plus10 oct.${fr.potty.overdue}`]);
+    // Rex is past 6 months and Credelio Plus has no tapeworm drug: the tapeworm line comes first, due since 1 Sept
+    expect(dueLines(container)).toEqual([`Vermifuge ténias1 sept.${fr.potty.overdue}`, `Tout-en-un · Credelio Plus10 oct.${fr.potty.overdue}`]);
   });
 
   // Owner, 2026-11-22: a wormer and a flea and tick product given apart are two lines, each saying what is due
@@ -96,11 +97,13 @@ describe('dashboard health card, in French (backlog item 1)', () => {
     const credelio = record({ id: 'hr-credelio', type: 'deworming', name: 'Credelio Plus', productName: 'Credelio Plus', date: '2026-07-27', boosterDate: '2026-10-27' });
     const bravecto = record({ id: 'hr-bravecto', type: 'deworming', name: 'Bravecto', productName: 'Bravecto', date: '2026-10-01', boosterDate: '2026-12-24' });
     expect(dueLines(await renderCard([credelio, bravecto]))).toEqual([
+      `Vermifuge ténias1 sept.${fr.potty.overdue}`,
       `Vermifuge · Credelio Plus27 oct.${fr.potty.dueSoon}`,
       `Antipuces et antitiques · Bravecto24 déc.${fr.health.statusUpToDate}`,
     ]);
 
     const milpro = record({ id: 'hr-milpro', type: 'deworming', name: 'Milpro', productName: 'Milpro', date: '2026-10-10', boosterDate: '2027-01-10' });
+    // The Milpro (praziquantel) also covers tapeworms: its own line says when, no tapeworm line
     expect(dueLines(await renderCard([credelio, bravecto, milpro]))).toEqual([
       `Antipuces et antitiques · Bravecto24 déc.${fr.health.statusUpToDate}`,
       `Vermifuge · Milpro10 janv. 2027${fr.health.statusUpToDate}`,
@@ -112,8 +115,7 @@ describe('dashboard health card, in French (backlog item 1)', () => {
       record({ id: 'hr-dose', type: 'deworming', name: 'Credelio Plus', productName: 'Credelio Plus', date: '2026-09-15', boosterDate: '2026-10-15' }),
     ]);
 
-    expect(container.textContent).toContain(fr.potty.dueSoon);
-    expect(container.textContent).not.toContain(fr.potty.overdue);
+    expect(dueLines(container).find((line) => line?.includes('Credelio'))).toBe(`Tout-en-un · Credelio Plus15 oct.${fr.potty.dueSoon}`);
   });
 
   it('with no records, one line says nothing is due', async () => {

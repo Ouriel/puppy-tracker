@@ -252,6 +252,17 @@ describe('"Fait" on a due line', () => {
     expect(addForm('Vaccins').querySelector<HTMLInputElement>('#vaccine-date')!.value).toBe('2026-10-15');
   });
 
+  // ESCCAP (checked 2026-12-13): from 6 months, a tapeworm drug at least every 3 months when the risk is unknown
+  it('"Done" on the tapeworm line opens the deworming form on the last tapeworm product (Milpro), dated today', async () => {
+    const milpro = record({ id: 'hr-milpro', type: 'deworming', name: 'Milpro', productName: 'Milpro', date: '2026-06-20', boosterDate: '2026-09-20' });
+    const credelio = record({ id: 'hr-credelio', type: 'deworming', name: 'Credelio Plus', productName: 'Credelio Plus', date: '2026-09-20', boosterDate: '2026-10-20' });
+    await renderPassport([milpro, credelio]);
+
+    await act(async () => button('Fait\u00a0: Milpro du 20 juin')!.click());
+    expect(addForm('Antiparasitaires').querySelector('[data-slot="select-value"]')!.textContent).toMatch(/^Milpro •/);
+    expect(addForm('Antiparasitaires').querySelector<HTMLInputElement>('#deworming-date')!.value).toBe('2026-10-15');
+  });
+
   // Owner, 2026-11-22: the worm dose after a Bravecto may be another product (Milpro)
   it('"Done" on a line whose product covers more than is due opens the form with no product picked; its row says which dose', async () => {
     const credelio = record({ id: 'hr-credelio', type: 'deworming', name: 'Credelio Plus', productName: 'Credelio Plus', date: '2026-07-27', boosterDate: '2026-10-27' });
