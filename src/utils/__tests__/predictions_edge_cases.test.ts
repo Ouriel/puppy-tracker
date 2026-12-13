@@ -646,13 +646,19 @@ describe('P6: "Learned average" after 3 usable gaps', () => {
 });
 
 describe('Pee card states (review 2026-12-13)', () => {
-  it('"Before bed" is calm, then amber 20 min before bedtime, then red after it', () => {
+  // Owner, 2026-12-13: red at bedtime was wrong ("she can still wait"): the walk is due, the bladder is not past its gap
+  it('"Before bed" is calm, then amber from 20 min before bedtime until the usual gap runs out, then red', () => {
     const logs = [logAt('pee', '2026-08-15', '19:00')]; // adult: 19:00 + 4 h = 23:00, past the 22:00 bedtime
     const calm = predictAt(logs, adult, '2026-08-15', '21:00', NIGHT_22_TO_07);
     expect([calm.peeReason, calm.peeUrgency, at(calm.nextPeeExpectedAt!)]).toEqual(['Before bed (~22:00)', 'safe', '2026-08-15 22:00']);
     expect(predictAt(logs, adult, '2026-08-15', '21:45', NIGHT_22_TO_07).peeUrgency).toBe('soon');
-    const late = predictAt(logs, adult, '2026-08-15', '22:10', NIGHT_22_TO_07);
-    expect([late.peeMode, late.peeUrgency]).toEqual(['daytime_baseline', 'overdue']);
+    for (const clock of ['22:10', '22:59']) {
+      const pastBedtime = predictAt(logs, adult, '2026-08-15', clock, NIGHT_22_TO_07);
+      expect([pastBedtime.peeReason, at(pastBedtime.nextPeeExpectedAt!), pastBedtime.peeUrgency], clock).toEqual(['Before bed (~22:00)', `2026-08-15 ${clock}`, 'soon']);
+    }
+    // Red from when the gap ran out (23:00), not from bedtime
+    const late = predictAt(logs, adult, '2026-08-15', '23:05', NIGHT_22_TO_07);
+    expect([late.peeMode, late.peeReason, at(late.nextPeeExpectedAt!), late.peeUrgency]).toEqual(['daytime_baseline', 'Before bed (~22:00)', '2026-08-15 23:00', 'overdue']);
   });
 
   it('"First pee of the day" is calm, then amber 20 min before the wake-up, when the family is up early', () => {
