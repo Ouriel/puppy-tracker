@@ -89,7 +89,7 @@ describe('SOTA Prediction Engine & Age-Decay Test Suite', () => {
     expect(result).toMatchObject({ intervalMins: 210, sampleCount: 72, isLearned: true });
   });
 
-  it('2b. Exponential Time Decay (poop): 4 recent 300m gaps outweigh 20 older 600m gaps in the median', () => {
+  it('2b. Exponential Time Decay (poop): 3 recent 300m gaps outweigh 11 older 600m gaps in the median', () => {
     const lastPoop = Date.parse('2026-09-06T20:00:00Z');
     const poopAt = (time: number): Activity => ({ id: `po-${time}`, puppyId: 'pup-mid', type: 'poop', timestamp: new Date(time).toISOString(), loggedBy: 'Sam' });
     // Last day: a poop every 300m, ending 2026-09-06 20:00
@@ -100,8 +100,9 @@ describe('SOTA Prediction Engine & Age-Decay Test Suite', () => {
 
     const result = calculateLearnedIntervalMinutes([...recent, ...older], 'poop', 360, { bedtimeHour: 22, wakeupHour: 7 }, 'UTC');
 
-    // With e^(-t/10) the 4 recent gaps carry more than half of the weight; with a 20-day half-life the median would be 600m.
-    expect(result).toMatchObject({ intervalMins: 300, sampleCount: 24, isLearned: true });
+    // Only gaps within one day count (3 recent, 11 older). With e^(-t/10) the 3 recent gaps carry more than half of the
+    // weight; with a 20-day half-life the median would be 600m.
+    expect(result).toMatchObject({ intervalMins: 300, sampleCount: 14, isLearned: true });
   });
 
   it('3. Sparse Single-Event Days: Single log days do NOT corrupt learned bladder retention', () => {

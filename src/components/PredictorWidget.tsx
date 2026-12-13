@@ -179,6 +179,10 @@ export const PredictorWidget: React.FC<PredictorWidgetProps> = React.memo(({
   );
   // The toggle and its details share one wrapper, so the card's spacing comes after both (the poop card's vet line follows them)
   const detailsClass = (card: CardKind) => `space-y-3 ${openDetails.has(card) ? 'mt-3 md:mt-0' : 'hidden md:block'}`;
+  // Below md the toggle line already shows today's count and the last log: the opened details leave them out,
+  // unless there is no explanation to show yet (no log), so the opened details are never empty
+  const repeatedOnPhone = (hasExplanation: boolean, display: 'flex' | 'block') =>
+    hasExplanation ? { flex: 'hidden md:flex', block: 'hidden md:block' }[display] : display;
   // "2 today · 10m ago"; no "ago" before the first log
   const joinSummary = (first: string, minutesAgo: number | null) => (minutesAgo === null ? first : `${first} · ${formatAgo(minutesAgo)}`);
   const rationText = dailyGoal > 0
@@ -235,12 +239,12 @@ export const PredictorWidget: React.FC<PredictorWidgetProps> = React.memo(({
                 {renderDetailsToggle('pee', joinSummary(t.dashboard.todayCount.replace('{count}', String(todayPeeCount)), lastPeeMinsAgo))}
                 <div id="predictor-pee-details" className={detailsClass('pee')}>
                   {/* FIRST: Pee Stats Summary (Records of the day) */}
-                  <div className="bg-slate-950/60 p-2.5 rounded-xl border border-slate-800/80 text-xs space-y-1 text-slate-400">
-                    <div className="flex justify-between gap-2 font-medium">
+                  <div className={`${repeatedOnPhone(!hasNoPee && longestPeeHoldMins === null, 'block')} bg-slate-950/60 p-2.5 rounded-xl border border-slate-800/80 text-xs space-y-1 text-slate-400`}>
+                    <div className={`${repeatedOnPhone(!hasNoPee, 'flex')} justify-between gap-2 font-medium`}>
                       <span>{t.dashboard.peesToday}</span>
                       <span className="font-bold text-sky-300">{todayPeeCount}</span>
                     </div>
-                    <div className="flex justify-between gap-2 font-medium">
+                    <div className={`${repeatedOnPhone(!hasNoPee, 'flex')} justify-between gap-2 font-medium`}>
                       <span>{t.dashboard.lastPee}</span>
                       <span className="font-bold text-slate-300">
                         {formatAgo(lastPeeMinsAgo)}
@@ -336,7 +340,7 @@ export const PredictorWidget: React.FC<PredictorWidgetProps> = React.memo(({
                 {renderDetailsToggle('poop', joinSummary(t.dashboard.todayCount.replace('{count}', String(todayPoopCount)), lastPoopMinsAgo))}
                 <div id="predictor-poop-details" className={detailsClass('poop')}>
                   {/* FIRST: Poop Stats Summary (Records of the day) */}
-                  <div className="bg-slate-950/60 p-2.5 rounded-xl border border-slate-800/80 text-xs space-y-1 text-slate-400">
+                  <div className={`${repeatedOnPhone(!hasNoPoop, 'block')} bg-slate-950/60 p-2.5 rounded-xl border border-slate-800/80 text-xs space-y-1 text-slate-400`}>
                     <div className="flex justify-between gap-2 font-medium">
                       <span>{t.dashboard.poopsToday}</span>
                       <span className="font-bold text-amber-300">{todayPoopCount}</span>
@@ -435,7 +439,7 @@ export const PredictorWidget: React.FC<PredictorWidgetProps> = React.memo(({
                 {renderDetailsToggle('food', joinSummary(rationText, lastFoodMinsAgo))}
                 <div id="predictor-food-details" className={detailsClass('food')}>
                   {/* FIRST: Food Stats Summary (Records of the day) */}
-                  <div className="bg-slate-950/60 p-2.5 rounded-xl border border-slate-800/80 text-xs space-y-1 text-slate-400">
+                  <div className={`${repeatedOnPhone(!isBeforeFirstMeal, 'block')} bg-slate-950/60 p-2.5 rounded-xl border border-slate-800/80 text-xs space-y-1 text-slate-400`}>
                     <div className="flex justify-between gap-2 font-medium">
                       <span>{t.dashboard.rationIntakeToday}</span>
                       <span className="font-bold text-purple-300">{rationText}</span>

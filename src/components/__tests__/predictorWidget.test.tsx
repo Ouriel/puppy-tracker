@@ -84,6 +84,31 @@ describe('longest daytime hold, in the pee card details', () => {
   });
 });
 
+describe('opened details on a phone leave out what the toggle line already says', () => {
+  // jsdom applies no media query: the classes say what a phone hides (hidden) and a wider screen shows (md:)
+  const rowOf = (container: HTMLElement, label: string) =>
+    [...container.querySelectorAll('span')].find((span) => span.textContent === label)!.parentElement!;
+
+  it('hides the count and last-log rows below md, and keeps the longest hold', async () => {
+    const container = await renderCards([
+      log('pee', '2026-09-15T08:00:00+02:00'),
+      log('pee', '2026-09-15T11:50:00+02:00'),
+      log('poop', '2026-09-15T08:05:00+02:00'),
+      log('food', '2026-09-15T09:00:00+02:00', { quantityGrams: 80 }),
+    ]);
+    for (const label of ['Pees today:', 'Last pee:']) expect(rowOf(container, label).className).toMatch(/^hidden md:flex /);
+    expect(rowOf(container, 'Longest daytime hold:').className).toMatch(/^flex /);
+    // Poop and meal: both rows are repeats, so the whole box goes
+    for (const label of ['Poops today:', 'Last meal:']) expect(rowOf(container, label).parentElement!.className).toMatch(/^hidden md:block /);
+  });
+
+  it('keeps the rows before the first log, when there is no explanation to show', async () => {
+    const container = await renderCards([]);
+    expect(rowOf(container, 'Pees today:').className).toMatch(/^flex /);
+    expect(rowOf(container, 'Poops today:').parentElement!.className).toMatch(/^block /);
+  });
+});
+
 describe('vet lines on the stool alerts', () => {
   const diarrhoeaEn = 'Keep water available. Call your vet if it lasts more than 24h, or now if there is blood, vomiting, tiredness, or the puppy is not fully vaccinated.';
   const hardStoolEn = 'Keep water available. Call your vet if there is no stool for 48h, or if there is straining or vomiting.';
