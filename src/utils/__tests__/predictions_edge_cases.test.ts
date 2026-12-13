@@ -764,6 +764,33 @@ describe('Owner follow-ups (2026-12-13): night potties, early bedtimes, missed b
     expect([atFive.peeReason, at(atFive.nextPeeExpectedAt!)]).toEqual(['Morning outing (~07:00)', '2026-08-16 07:00']);
   });
 
+  it('a young puppy whose night break was logged as a poop only: the card moves to the morning, not "due now" until 05:00', () => {
+    const logs = [logAt('pee', '2026-08-15', '19:00'), logAt('pee', '2026-08-15', '23:00')];
+    const puppy = twoMonthsOn('2026-08-15');
+    expect(predictAt(logs, puppy, '2026-08-16', '03:10', NIGHT_22_TO_07).peeReason).toBe('Night mode: Young puppy mid-night potty break');
+    const afterPoopBreak = predictAt([...logs, logAt('poop', '2026-08-16', '03:05')], puppy, '2026-08-16', '03:10', NIGHT_22_TO_07);
+    expect([afterPoopBreak.peeReason, at(afterPoopBreak.nextPeeExpectedAt!)]).toEqual(['Morning outing (~07:00)', '2026-08-16 07:00']);
+  });
+
+  it('a household up early (pees at 05:10 and 05:50, wake-up 08:00): the interval runs from 05:50, no "first pee" at 08:00', () => {
+    const wakeAtEight: SleepSchedule = { bedtimeHour: 22, wakeupHour: 8, bedtimeStr: '22:00', wakeupStr: '08:00' };
+    const logs = [...everyTwoHours(daysFrom('2026-08-12', 3)), logAt('pee', '2026-08-15', '05:10'), logAt('pee', '2026-08-15', '05:50')];
+    const before = predictAt(logs, twoMonthsOn('2026-08-15'), '2026-08-15', '07:59', wakeAtEight);
+    const after = predictAt(logs, twoMonthsOn('2026-08-15'), '2026-08-15', '08:01', wakeAtEight);
+    expect(after.peeReason).not.toMatch(/^First pee of the day/);
+    expect([at(after.nextPeeExpectedAt!), after.peeUrgency]).toEqual([at(before.nextPeeExpectedAt!), 'overdue']);
+  });
+
+  it('an adult that poops once a day at 00:25: its card says "First poop of the day", not "Morning outing", at 01:30', () => {
+    const adultDog = { ...PISTACHE, birthDate: '2025-06-10', targetMealsPerDay: 2 };
+    const logs = daysFrom('2026-08-10', 5).flatMap((date) => [
+      logAt('pee', date, '07:00'), logAt('pee', date, '12:00'), logAt('pee', date, '18:00'),
+      logAt('pee', addDays(date, 1), '00:20'), logAt('poop', addDays(date, 1), '00:25'),
+    ]);
+    const result = predictAt(logs, adultDog, '2026-08-15', '01:30');
+    expect(result.poopReason).toMatch(/^First poop of the day \(~00:2\d\)$/);
+  });
+
   it('an adult that poops once a day at about 18:00: the card waits for its usual time, never red all day', () => {
     const adultDog = { ...PISTACHE, birthDate: '2025-06-10', targetMealsPerDay: 2 };
     const day = (date: string) => [logAt('pee', date, '07:00'), logAt('pee', date, '12:00'), logAt('pee', date, '18:00'), logAt('poop', date, '18:05'), logAt('pee', date, '22:00')];

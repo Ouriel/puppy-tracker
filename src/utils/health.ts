@@ -301,8 +301,8 @@ function hasTapewormDrug(record: Pick<HealthRecord, 'type' | 'name'>): boolean {
  * 6 months a dog whose risk is unknown gets a tapeworm drug at least every 3 months (ESCCAP GL1: "at least 4 times a
  * year"; checked 2026-12-13). Due 3 months after the last dose with one, never before 6 months of age. null with no birth
  * date or no deworming logged (the household does not track them here), when that dose's next date was emptied (the
- * owner's choice: no date is made up for it), or while its own line is still open and due by then (it already says when
- * the next wormer is due).
+ * owner's choice: no date is made up for it), or while its own line is still open (it already says when the next wormer
+ * is due, a date the owner may have pushed out on the vet's advice).
  */
 export function getTapewormDue(records: HealthRecord[], puppy: Pick<PuppyProfile, 'id' | 'birthDate'>): HealthRecord | null {
   if (Number.isNaN(Date.parse(puppy.birthDate ?? '')) || !records.some((record) => record.type === 'deworming')) return null;
@@ -310,7 +310,7 @@ export function getTapewormDue(records: HealthRecord[], puppy: Pick<PuppyProfile
   const startDate = addMonths(puppy.birthDate, 6);
   const dueDate = lastDose && addMonths(lastDose.date, 3) > startDate ? addMonths(lastDose.date, 3) : startDate;
   if (lastDose && !lastDose.boosterDate) return null;
-  if (lastDose?.boosterDate && lastDose.boosterDate.slice(0, 10) <= dueDate && getHealthRecordStatus(lastDose, records) !== 'fulfilled') return null;
+  if (lastDose && getHealthRecordStatus(lastDose, records) !== 'fulfilled') return null;
   return {
     id: `${TAPEWORM_DUE_ID}-${puppy.id}`, // one per dog: the calendar event's UID
     householdId: lastDose?.householdId ?? '',

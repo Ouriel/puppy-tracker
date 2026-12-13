@@ -151,6 +151,17 @@
       "activeIngredients": "Pyrantel + Febantel"
     },
     {
+      "id": "drontal_chien",
+      "name": "Drontal Chien (Comprimés)",
+      "category": "dewormer_only",
+      "minAgeWeeks": 2,
+      "minWeightKg": 2,
+      "intervalMonthsPuppy": 1,
+      "intervalMonthsAdult": 3,
+      "frequencyType": "esccap_age_based",
+      "activeIngredients": "Pyrantel + Febantel + Praziquantel"
+    },
+    {
       "id": "panacur",
       "name": "Panacur (Fenbendazole)",
       "category": "dewormer_only",

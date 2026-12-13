@@ -1,7 +1,7 @@
 import React from 'react';
 import { CalendarPlus } from 'lucide-react';
 import type { HealthRecord } from '../../types';
-import { getRecordShortName, type HealthUrgency, type Protection } from '../../utils/health';
+import { getDueTreatment, getRecordShortName, type HealthUrgency, type Protection } from '../../utils/health';
 import { buildGoogleCalendarUrl, downloadDueDateIcs, isAndroid } from '../../utils/calendar';
 import { useI18n } from '../../i18n';
 import { formatShortDate } from '../../utils/date';
@@ -22,8 +22,12 @@ export const AddToCalendarButton: React.FC<AddToCalendarButtonProps> = ({ record
   const { boosterDate } = record;
 
   if (!boosterDate || status === 'fulfilled' || status === 'overdue') return null;
-  // Named after its row, like the row's pencil: 'Ajouter au calendrier : Credelio Plus du 10 sept.'
-  const rowName = t.health.recordOn.replace('{name}', getRecordShortName(record, lang)).replace('{date}', formatShortDate(record.date, lang));
+  // Named after its row, like the row's pencil: 'Ajouter au calendrier : Credelio Plus du 10 sept.'; a tapeworm line before
+  // any tapeworm dose has no product: 'Ajouter au calendrier : Vermifuge ténias'
+  const shortName = getRecordShortName(record, lang);
+  const rowName = shortName || !protections?.length
+    ? t.health.recordOn.replace('{name}', shortName).replace('{date}', formatShortDate(record.date, lang))
+    : t.health.treatments[getDueTreatment(protections)];
 
   return (
     <button

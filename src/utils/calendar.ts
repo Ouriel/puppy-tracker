@@ -47,7 +47,7 @@ function dueDateEvent(record: DueHealthRecord, dogName: string, t: TranslationKe
   const givenOn = new Date(`${record.date.slice(0, 10)}T00:00:00Z`).toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-US', { dateStyle: 'long', timeZone: 'UTC' });
   const description = [
     protections?.length && (record.productName || record.name),
-    `${t.health.givenOn} ${givenOn}`,
+    record.name && `${t.health.givenOn} ${givenOn}`, // a tapeworm line before any tapeworm dose: nothing was given
     record.vetClinic?.trim() && `${t.health.clinic}${t.common.colon} ${record.vetClinic.trim()}`,
   ].filter(Boolean).join('\n');
   // All day: the end date is exclusive

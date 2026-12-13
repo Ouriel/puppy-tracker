@@ -276,7 +276,8 @@ export const CarnetDeSanteView: React.FC<CarnetDeSanteViewProps> = ({
 
           {/* Modular Deworming / Parasitology Section */}
           <DewormingSection
-            key={doneRecord?.type === 'deworming' ? doneRequest.count : 'dewormings'}
+            // A tapeworm line is gone once its dose is saved: the key stays, so the section keeps its state
+            key={doneRecord?.type === 'deworming' || isTapewormDue(doneRequest.recordId) ? doneRequest.count : 'dewormings'}
             doneName={doneRecord?.type === 'deworming' ? doneDewormingName(doneRecord, dewormingLogs) : undefined}
             activePuppy={activePuppy}
             dewormingLogs={dewormingLogs}

@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vite
 import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { DogHealthSummary } from '../DogHealthSummary';
+import { AddToCalendarButton } from '../common/AddToCalendarButton';
 import { CarnetDeSanteView } from '../../views/CarnetDeSanteView';
 import { fr } from '../../i18n/fr';
 import type { HealthRecord, PuppyProfile } from '../../types';
@@ -136,6 +137,15 @@ describe('health passport', () => {
 
     expect((await blobs[0].text()).replace(/\r\n /g, '')).toContain('SUMMARY:Rex\u00a0: antiparasitaire tout-en-un à faire');
     expect(downloads).toEqual(['rex-antiparasitaire-tout-en-un-2026-11-01.ics']);
+  });
+});
+
+describe('a tapeworm line before any tapeworm dose', () => {
+  it('names its button after what is due, not an empty product: "Ajouter au calendrier : Vermifuge ténias"', async () => {
+    const tapeworms = record({ id: 'tapeworms-due-pup-1', type: 'deworming', name: '', date: '2026-09-01', boosterDate: '2026-12-01' });
+    const container = await render(<AddToCalendarButton record={tapeworms} status="upToDate" dogName="Rex" protections={['tapeworms']} />);
+
+    expect(calendarButtons(container).map((button) => button.getAttribute('aria-label'))).toEqual(['Ajouter au calendrier\u00a0: Vermifuge ténias']);
   });
 });
 

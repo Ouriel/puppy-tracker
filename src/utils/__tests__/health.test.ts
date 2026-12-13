@@ -789,6 +789,10 @@ describe('Tapeworm line (ESCCAP GL1, checked 2026-12-13: from 6 months, a tapewo
     expect(tapewormLine([dose('d1', 'Milpro', '2026-10-01', '2027-01-01')])).toBeNull();
   });
 
+  it('a Milpro whose next date the owner pushed out (vet\'s advice): one line, the Milpro\'s, not a second one before it', () => {
+    expect(tapewormLine([dose('d1', 'Milpro', '2026-10-01', '2027-03-01')])).toBeNull();
+  });
+
   it('a Milpro whose worm line a Credelio Plus renewed: the tapeworm dose 3 months after the Milpro, on its product', () => {
     const records = [dose('d1', 'Milpro', '2026-10-01', '2027-01-01'), dose('d2', 'Credelio Plus', '2026-11-01', '2026-12-01')];
     expect(tapewormLine(records)).toMatchObject({ name: 'Milpro', date: '2026-10-01', boosterDate: '2027-01-01' });
@@ -805,8 +809,8 @@ describe('Tapeworm line (ESCCAP GL1, checked 2026-12-13: from 6 months, a tapewo
     expect(tapewormLine([dose('d1', 'Milpro', '2026-10-01', null)])).toBeNull();
   });
 
-  it('Strantel and Dolpac hold praziquantel; Advocate, Stronghold, Simparica Trio and Nexgard Spectra do not', () => {
-    for (const product of ['Strantel', 'Dolpac']) expect(tapewormLine([dose('d1', product, '2026-10-01', '2027-01-01')]), product).toBeNull();
+  it('Strantel, Dolpac and Drontal Chien tablets hold praziquantel; Advocate, Stronghold, Simparica Trio and Nexgard Spectra do not', () => {
+    for (const product of ['Strantel', 'Dolpac', 'Drontal Chien (Comprimés)']) expect(tapewormLine([dose('d1', product, '2026-10-01', '2027-01-01')]), product).toBeNull();
     for (const product of ['Advocate', 'Stronghold', 'Simparica Trio', 'Nexgard Spectra']) {
       expect(tapewormLine([dose('d1', product, '2026-10-01', '2026-11-01')])?.boosterDate, product).toBe('2026-09-27');
     }
