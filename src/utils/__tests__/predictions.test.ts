@@ -10,6 +10,7 @@ import {
   predictNextPoop,
   predictNextFood,
   calculatePredictions,
+  getLongestDaytimePeeHoldMinutes,
 } from '../predictions';
 import { getLocalHour } from '../date';
 import type { Activity, PuppyProfile } from '../../types';
@@ -159,10 +160,61 @@ describe('predictions utility — comprehensive test suite', () => {
     });
 
     it('never learns a pee interval above 8 h, even for a 12-month dog (13 h by age)', () => {
-      // 07:30 → 15:30 for 3 days: three 480-min daytime gaps (the gap filter already drops gaps over 8 h)
-      const pees = peesEveryDay(['07:30', '15:30']);
+      // 07:30 → 16:00 for 3 days: three 510-min daytime gaps, counted, and capped at the 8 h ceiling
+      const pees = peesEveryDay(['07:30', '16:00']);
 
       expect(calculateLearnedIntervalMinutes(pees, 'pee', 240, utcSchedule, 'UTC', 12)).toMatchObject({ intervalMins: 480, sampleCount: 3, isLearned: true });
+    });
+
+    it('counts daytime gaps over 8 h: a dog holding 8 h 20 learns the 8 h ceiling, not her shorter gaps', () => {
+      // Balma, 13 Dec 2026: 09:30 → 17:50 (500 min) → 23:00 (310 min, ends at bedtime, left out) for 3 days
+      const pees = peesEveryDay(['09:30', '17:50', '23:00']);
+      const schedule = { bedtimeHour: 23, wakeupHour: 9.5, bedtimeStr: '23:00', wakeupStr: '09:30' };
+
+      expect(calculateLearnedIntervalMinutes(pees, 'pee', 240, schedule, 'UTC', 8.6)).toMatchObject({ intervalMins: 480, sampleCount: 3, isLearned: true });
+    });
+
+    it('drops a gap over twice the age ceiling: a 3-month puppy does not hold 9 h awake, a pee was not logged', () => {
+      // 07:30 → 10:30 → 13:30 → 22:30: two 180-min gaps a day, and a 540-min gap over 2 x 4 h, for 3 days
+      const pees = peesEveryDay(['07:30', '10:30', '13:30', '22:30']);
+      const schedule = { bedtimeHour: 23, wakeupHour: 7.5, bedtimeStr: '23:00', wakeupStr: '07:30' };
+
+      expect(calculateLearnedIntervalMinutes(pees, 'pee', 180, schedule, 'UTC', 3)).toMatchObject({ intervalMins: 180, sampleCount: 6, isLearned: true });
+    });
+
+    it('counts the gap from a first pee up to 1 h 30 before the learned wake-up (a median: half the days start earlier)', () => {
+      // Wake-up 09:30; first pees at 08:15, then 15:15 (420 min) and 18:15 (180 min), for 3 days
+      const pees = peesEveryDay(['08:15', '15:15', '18:15']);
+      const schedule = { bedtimeHour: 23, wakeupHour: 9.5, bedtimeStr: '23:00', wakeupStr: '09:30' };
+
+      expect(calculateLearnedIntervalMinutes(pees, 'pee', 240, schedule, 'UTC', 8.6)).toMatchObject({ intervalMins: 420, sampleCount: 6, isLearned: true });
+    });
+
+    it('still leaves out a night pee from 04:00, more than 1 h 30 before the learned wake-up', () => {
+      // Wake-up 07:00: 04:30 is a night break, so 04:30 → 07:15 is not a daytime gap; 07:15 → 10:15 → 13:15 are
+      const pees = peesEveryDay(['04:30', '07:15', '10:15', '13:15']);
+
+      expect(calculateLearnedIntervalMinutes(pees, 'pee', 120, utcSchedule, 'UTC', 3)).toMatchObject({ intervalMins: 180, sampleCount: 6, isLearned: true });
+    });
+
+    it('leaves out a young puppy\'s 04:40 night break with a 06:00 wake-up: daytime never starts before 05:00', () => {
+      // Wake-up 06:00 (slack would reach 04:30): 04:40 → 07:30 is the night; 07:30 → 09:30 → 11:30 are daytime gaps
+      const pees = peesEveryDay(['04:40', '07:30', '09:30', '11:30']);
+      const schedule = { bedtimeHour: 22, wakeupHour: 6, bedtimeStr: '22:00', wakeupStr: '06:00' };
+
+      expect(calculateLearnedIntervalMinutes(pees, 'pee', 120, schedule, 'UTC', 1.9)).toMatchObject({ intervalMins: 120, sampleCount: 6, isLearned: true });
+    });
+
+    it('gives the longest daytime hold of the last 14 days, overnight gaps and older days left out', () => {
+      const pees = logsAt('pee', [
+        '2026-08-01T09:00:00Z', '2026-08-01T19:00:00Z', // 10 h, more than 14 days before 17 Aug
+        '2026-08-16T08:00:00Z', '2026-08-16T16:17:00Z', '2026-08-16T21:00:00Z', // 8 h 17, 4 h 43
+        '2026-08-17T08:30:00Z', '2026-08-17T15:00:00Z', // 10 h 30 overnight, then 6 h 30
+      ]);
+      const now = new Date('2026-08-17T16:00:00Z');
+
+      expect(getLongestDaytimePeeHoldMinutes(pees, utcSchedule, now, 'UTC', 8.6)).toBe(497);
+      expect(getLongestDaytimePeeHoldMinutes(pees.slice(0, 1), utcSchedule, now, 'UTC', 8.6)).toBeNull();
     });
 
     it('raises a learned poop interval below 180 min to 180 min', () => {

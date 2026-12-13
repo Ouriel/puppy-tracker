@@ -7,6 +7,7 @@ import { useI18n } from '../i18n';
 import { formatDuration, formatLocalTime, isSameLogicalDate, parseIsoDate } from '../utils/date';
 import { formatGrams } from '../utils/weight';
 import { translatePredictionReason } from '../utils/predictionsTranslation';
+import { getLongestDaytimePeeHoldMinutes, getPuppyAge } from '../utils/predictions';
 import { useMemo } from 'react';
 import { StatusBadge } from './common/StatusBadge';
 
@@ -86,6 +87,14 @@ export const PredictorWidget: React.FC<PredictorWidgetProps> = React.memo(({
       lastFoodMinsAgo: orNone(lastFood),
     };
   }, [activities, now]);
+
+  // Her real holds, even above the 8 h the card stops at: the longest daytime gap of the 14 days the cards read
+  const longestPeeHoldMins = useMemo(
+    () => predictions.sleepSchedule
+      ? getLongestDaytimePeeHoldMinutes(activities, predictions.sleepSchedule, now, undefined, getPuppyAge(profile.birthDate, now).months)
+      : null,
+    [activities, predictions.sleepSchedule, now, profile.birthDate]
+  );
 
   const dailyGoal = profile.dailyFoodGramGoal; // 0: no gram goal, the card counts meals only
   // When to call the vet, under the stool alerts
@@ -237,6 +246,12 @@ export const PredictorWidget: React.FC<PredictorWidgetProps> = React.memo(({
                         {formatAgo(lastPeeMinsAgo)}
                       </span>
                     </div>
+                    {longestPeeHoldMins !== null && (
+                      <div className="flex justify-between gap-2 font-medium">
+                        <span>{t.dashboard.longestPeeHold}</span>
+                        <span className="font-bold text-slate-300">{formatDuration(longestPeeHoldMins, lang)}</span>
+                      </div>
+                    )}
                   </div>
 
                   {/* SECOND: Pee Recommendation Description (Calculation details) */}

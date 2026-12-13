@@ -413,13 +413,65 @@ export function detectMealSchedule(
 const PEE_INTERVAL_CEILING_HOURS = 8;
 
 /**
+ * A same-day pee gap over twice the dog's ceiling, or over 12 h, means logs are missing, not a hold: an 8-week puppy (2 h 54
+ * ceiling) does not hold 8 h awake, and no healthy dog stays awake 12 h without a pee.
+ */
+const MAX_DAYTIME_PEE_GAP_MINUTES = 12 * 60;
+
+/** The highest learned daytime pee interval for a dog of this age, in minutes: (age in months + 1) h, at most 8 h. */
+function getPeeCeilingMinutes(ageMonths?: number): number {
+  return Math.min((ageMonths ?? Infinity) + 1, PEE_INTERVAL_CEILING_HOURS) * 60;
+}
+
+/**
+ * The learned wake-up is a median, so about half the days start before it: their first gap still counts from 1 h 30
+ * before it, never before 05:00 (the night, as for the night break and the sleep schedule).
+ */
+const WAKING_HOURS_SLACK_HOURS = 1.5;
+
+/**
+ * A daytime hold between two pees: 45 min (less is the same walk) to twice the age ceiling and at most 12 h, on the same
+ * logical day, in waking hours. `ageMonths`: the dog's age now; without it, an adult's.
+ */
+export function isDaytimePeeGap(previous: Date, current: Date, sleepSchedule: SleepSchedule, timeZone?: string, ageMonths?: number): boolean {
+  const gapMinutes = (current.getTime() - previous.getTime()) / 60000;
+  const maxGapMinutes = Math.min(2 * getPeeCeilingMinutes(ageMonths), MAX_DAYTIME_PEE_GAP_MINUTES);
+  if (gapMinutes < 45 || gapMinutes > maxGapMinutes || !isSameLogicalDate(previous, current, timeZone)) return false;
+  const dayStart = Math.min(sleepSchedule.wakeupHour, Math.max(sleepSchedule.wakeupHour - WAKING_HOURS_SLACK_HOURS, 5));
+  return isDaytimeHour(getLocalDecimalHour(previous, timeZone), dayStart, sleepSchedule.bedtimeHour)
+    && isDaytimeHour(getLocalDecimalHour(current, timeZone), dayStart, sleepSchedule.bedtimeHour);
+}
+
+/** The longest daytime hold between two pees in the last 14 days (the days the cards read), in minutes, or null. */
+export function getLongestDaytimePeeHoldMinutes(
+  activities: Activity[],
+  sleepSchedule: SleepSchedule,
+  now: Date = new Date(),
+  timeZone?: string,
+  ageMonths?: number
+): number | null {
+  const pees = activities
+    .filter((activity) => activity.type === 'pee')
+    .map((activity) => parseIsoDate(activity.timestamp))
+    .filter((date) => date.getTime() <= now.getTime() && date.getTime() >= now.getTime() - 14 * 24 * 60 * 60 * 1000)
+    .sort((first, second) => first.getTime() - second.getTime());
+  let longest: number | null = null;
+  for (let index = 1; index < pees.length; index++) {
+    if (isDaytimePeeGap(pees[index - 1], pees[index], sleepSchedule, timeZone, ageMonths)) {
+      longest = Math.max(longest ?? 0, Math.round((pees[index].getTime() - pees[index - 1].getTime()) / 60000));
+    }
+  }
+  return longest;
+}
+
+/**
  * Calculates adaptive average daytime interval between activities using exponential time decay
  * (prioritizing recent days as puppy grows) and computes dynamic ± delta tolerances via semi-IQR.
  * `ageMonths` (the dog's age now) sets the pee ceiling; without it, the adult PEE_INTERVAL_CEILING_HOURS.
  */
 export function calculateLearnedIntervalMinutes(
   activities: Activity[],
-  type: 'pee' | 'poop' | 'food',
+  type: 'pee' | 'poop',
   fallbackMinutes: number,
   sleepSchedule: SleepSchedule = { bedtimeHour: 22, wakeupHour: 7, bedtimeStr: '22:00', wakeupStr: '07:00' },
   timeZone?: string,
@@ -435,46 +487,27 @@ export function calculateLearnedIntervalMinutes(
     .filter((activity) => activity.type === type)
     .sort((activityA, activityB) => parseIsoDate(activityA.timestamp).getTime() - parseIsoDate(activityB.timestamp).getTime());
 
-  const defaultDelta = type === 'pee' ? 20 : type === 'poop' ? 25 : 30;
+  const defaultDelta = type === 'pee' ? 20 : 25;
 
   if (sortedLogs.length < 2) {
     return { intervalMins: fallbackMinutes, deltaMins: defaultDelta, sampleCount: sortedLogs.length, isLearned: false };
   }
 
-  // Filter gaps: for pee, daytime waking intervals; for poop, 24/7 digestive transit intervals
-  const minThresholdMins = type === 'pee' ? 45 : 90; // Exclude short double-void walk pees (<45m) and same-walk poops (<90m)
-  const maxThresholdMins = type === 'pee' ? 8 * 60 : 24 * 60;
+  // Pee: daytime holds (isDaytimePeeGap). Poop: 24/7 digestive transit, 90 min (less is the same walk) to 24 h.
   const intervals: { diffMinutes: number; weight: number }[] = [];
 
   for (let i = 1; i < sortedLogs.length; i++) {
     const prevTime = parseIsoDate(sortedLogs[i - 1].timestamp);
     const currTime = parseIsoDate(sortedLogs[i].timestamp);
     const diffMinutes = (currTime.getTime() - prevTime.getTime()) / (1000 * 60);
+    const isUsable = type === 'pee'
+      ? isDaytimePeeGap(prevTime, currTime, sleepSchedule, timeZone, ageMonths)
+      : diffMinutes >= 90 && diffMinutes <= 24 * 60;
 
-    if (diffMinutes >= minThresholdMins && diffMinutes <= maxThresholdMins) {
-      if (type === 'poop') {
-        // Gastrointestinal transit operates continuously 24/7 across consecutive bowel movements
-        const daysAgo = Math.max(0, (nowTime - currTime.getTime()) / (1000 * 60 * 60 * 24));
-        const weight = Math.exp(-daysAgo / 10);
-        intervals.push({ diffMinutes, weight });
-      } else {
-        const prevHour = getLocalDecimalHour(prevTime, timeZone);
-        const currHour = getLocalDecimalHour(currTime, timeZone);
-
-        const isPrevDay = isDaytimeHour(prevHour, sleepSchedule.wakeupHour, sleepSchedule.bedtimeHour);
-        const isCurrDay = isDaytimeHour(currHour, sleepSchedule.wakeupHour, sleepSchedule.bedtimeHour);
-
-        // An interval spans overnight sleep if it ends on a later logical day (04:00 cutoff) than it starts
-        const crossesNight = !isSameLogicalDate(prevTime, currTime, timeZone);
-
-        // Allow valid waking retention intervals (including pre-bedtime outings around midnight)
-        if (isPrevDay && isCurrDay && !crossesNight) {
-          // Exponential time decay: 10-day time constant (half-life about 7 days) tracks growth without getting hijacked by short vacations
-          const daysAgo = Math.max(0, (nowTime - currTime.getTime()) / (1000 * 60 * 60 * 24));
-          const weight = Math.exp(-daysAgo / 10);
-          intervals.push({ diffMinutes, weight });
-        }
-      }
+    if (isUsable) {
+      // Exponential time decay: 10-day time constant (half-life about 7 days) tracks growth without getting hijacked by short vacations
+      const daysAgo = Math.max(0, (nowTime - currTime.getTime()) / (1000 * 60 * 60 * 24));
+      intervals.push({ diffMinutes, weight: Math.exp(-daysAgo / 10) });
     }
   }
 
@@ -510,7 +543,7 @@ export function calculateLearnedIntervalMinutes(
   const deltaMins = Math.max(minDelta, Math.min(rawDelta, maxDelta));
 
   const minInterval = type === 'pee' ? 30 : 180;
-  const maxInterval = type === 'pee' ? Math.min((ageMonths ?? Infinity) + 1, PEE_INTERVAL_CEILING_HOURS) * 60 : 1440;
+  const maxInterval = type === 'pee' ? getPeeCeilingMinutes(ageMonths) : 1440;
 
   return {
     intervalMins: Math.max(minInterval, Math.min(learnedMinutes, maxInterval)),

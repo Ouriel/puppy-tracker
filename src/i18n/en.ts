@@ -29,6 +29,7 @@ export const en = {
     stoolChip: { hard: 'Hard (constipated)', normal: 'Normal', diarrhea: 'Diarrhea', runny: 'Diarrhea', soft: 'Soft' },
     peesToday: 'Pees today:',
     lastPee: 'Last pee:',
+    longestPeeHold: 'Longest daytime hold:',
     poopsToday: 'Poops today:',
     lastPoop: 'Last poop:',
     rationIntakeToday: 'Ration intake today:',

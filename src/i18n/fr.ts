@@ -34,6 +34,7 @@ export const fr: TranslationKeys = {
     stoolChip: { hard: 'Dur (constipation)', normal: 'Normal', diarrhea: 'Diarrhée', runny: 'Diarrhée', soft: 'Mou' },
     peesToday: 'Pipis aujourd\'hui\u00a0:',
     lastPee: 'Dernier pipi\u00a0:',
+    longestPeeHold: 'Plus long sans pipi (jour)\u00a0:',
     poopsToday: 'Cacas aujourd\'hui\u00a0:',
     lastPoop: 'Dernier caca\u00a0:',
     rationIntakeToday: 'Ration aujourd\'hui\u00a0:',
