@@ -66,6 +66,24 @@ describe('B13: "Last pee" is the newest pee, whatever the list order', () => {
   });
 });
 
+describe('longest daytime hold, in the pee card details', () => {
+  it('shows the longest gap between two pees of the day, not the overnight one', async () => {
+    const container = await renderCards([
+      log('pee', '2026-09-14T08:00:00+02:00'),
+      log('pee', '2026-09-14T13:17:00+02:00'), // 5 h 17
+      log('pee', '2026-09-14T18:00:00+02:00'), // 4 h 43
+      log('pee', '2026-09-15T08:00:00+02:00'), // 14 h overnight: not a daytime hold
+      log('pee', '2026-09-15T11:50:00+02:00'),
+    ]);
+    expect(container.textContent).toContain('Longest daytime hold:5h 17m');
+  });
+
+  it('is left out until there are two pees on the same day', async () => {
+    const container = await renderCards([log('pee', '2026-09-15T11:50:00+02:00')]);
+    expect(container.textContent).not.toContain('Longest daytime hold');
+  });
+});
+
 describe('vet lines on the stool alerts', () => {
   const diarrhoeaEn = 'Keep water available. Call your vet if it lasts more than 24h, or now if there is blood, vomiting, tiredness, or the puppy is not fully vaccinated.';
   const hardStoolEn = 'Keep water available. Call your vet if there is no stool for 48h, or if there is straining or vomiting.';
