@@ -535,10 +535,8 @@ export function calculateLearnedIntervalMinutes(
   };
 
   const p25 = getWeightedPercentile(0.25);
-  // For pee, 70th percentile captures true biological bladder capacity by filtering out short opportunistic walks.
-  // For poop, the median: when the day's next poop comes.
-  const targetPercentile = type === 'pee' ? 0.70 : 0.50;
-  const learnedMinutes = Math.round(getWeightedPercentile(targetPercentile));
+  // The 70th percentile: what the dog can hold, short opportunistic walks filtered out (owner, 2026-12-14: poop as pee)
+  const learnedMinutes = Math.round(getWeightedPercentile(0.70));
   const p75 = getWeightedPercentile(0.75);
 
   // Semi-IQR for dynamic ± delta margin
@@ -878,7 +876,6 @@ export function predictNextPee(
     reason,
   };
 }
-
 
 /** The logs of the 14 days up to `now`, the window the cards read. */
 function lastTwoWeeks(activities: Activity[], now: Date): Activity[] {

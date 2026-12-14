@@ -1001,6 +1001,16 @@ describe('predictions utility — comprehensive test suite', () => {
       expect([asleep.poopReason, at(asleep.nextPoopExpectedAt!), asleep.poopUrgency]).toEqual(['Morning outing (~09:35)', '2026-08-15 09:35', 'safe']);
     });
 
+    it('a poop due after bedtime + 1 h keeps its own time until then, then the morning outing', () => {
+      // Late first poop at 17:00 + 7 h = 00:00, after bedtime (22:30) + 1 h
+      const today = [act('pee', '2026-08-14T16:55:00+02:00'), act('poop', '2026-08-14T17:00:00+02:00')];
+
+      const beforeIt = predictAt(today, '23:45');
+      expect([at(beforeIt.nextPoopExpectedAt!), beforeIt.poopUrgency]).toEqual(['2026-08-15 00:00', 'soon']);
+      const after = calculatePredictions(newestFirst([...history, ...today]), adult, new Date('2026-08-15T00:01:00+02:00'), 'Europe/Paris', schedule);
+      expect([after.poopReason, at(after.nextPoopExpectedAt!), after.poopUrgency]).toEqual(['Morning outing (~09:35)', '2026-08-15 09:35', 'safe']);
+    });
+
     it('a dog up before its learned wake-up that has done its usual poops: tomorrow\'s morning outing, not today\'s', () => {
       const early = [
         act('pee', '2026-08-14T06:30:00+02:00'), act('poop', '2026-08-14T06:35:00+02:00'),
