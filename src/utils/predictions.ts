@@ -480,7 +480,7 @@ export function calculateLearnedIntervalMinutes(
   sleepSchedule: SleepSchedule = { bedtimeHour: 22, wakeupHour: 7, bedtimeStr: '22:00', wakeupStr: '07:00' },
   timeZone?: string,
   ageMonths?: number
-): { intervalMins: number; deltaMins: number; sampleCount: number; isLearned: boolean; lowerQuartileMins: number } {
+): { intervalMins: number; deltaMins: number; sampleCount: number; isLearned: boolean } {
   const maxLogTime = activities.reduce((max, activity) => Math.max(max, parseIsoDate(activity.timestamp).getTime()), 0);
   const nowTime = maxLogTime > 0 ? maxLogTime : Date.now();
   const thirtyDaysAgo = new Date(nowTime - 30 * 24 * 60 * 60 * 1000);
@@ -494,7 +494,7 @@ export function calculateLearnedIntervalMinutes(
   const defaultDelta = type === 'pee' ? 20 : 25;
 
   if (sortedLogs.length < 2) {
-    return { intervalMins: fallbackMinutes, deltaMins: defaultDelta, sampleCount: sortedLogs.length, isLearned: false, lowerQuartileMins: fallbackMinutes };
+    return { intervalMins: fallbackMinutes, deltaMins: defaultDelta, sampleCount: sortedLogs.length, isLearned: false };
   }
 
   // Pee: daytime holds (isDaytimePeeGap). Poop: gaps within one day (it ends at 04:00) from 90 min (less is the same walk):
@@ -518,7 +518,7 @@ export function calculateLearnedIntervalMinutes(
 
   // "Learned" from 3 usable gaps: one or two (a new dog's first day) give the age default, not a learned ~1 h
   if (intervals.length < 3) {
-    return { intervalMins: fallbackMinutes, deltaMins: defaultDelta, sampleCount: intervals.length, isLearned: false, lowerQuartileMins: fallbackMinutes };
+    return { intervalMins: fallbackMinutes, deltaMins: defaultDelta, sampleCount: intervals.length, isLearned: false };
   }
 
   intervals.sort((itemA, itemB) => itemA.diffMinutes - itemB.diffMinutes);
@@ -555,8 +555,6 @@ export function calculateLearnedIntervalMinutes(
     deltaMins,
     sampleCount: intervals.length,
     isLearned: true,
-    // The short gaps' end (25th percentile): the soonest the next void usually comes
-    lowerQuartileMins: Math.round(p25),
   };
 }
 
@@ -691,10 +689,11 @@ function shouldPreservePreBedPotty(
 ): boolean {
   const bedtime = getRelevantBedtime(now, sleepSchedule, timeZone);
 
-  // Pre-bed preservation only applies during waking evening or the immediate bedtime transition window
-  if (now.getTime() > bedtime.getTime() + windowMins * 60 * 1000) return false;
-
   const standardExpectedTime = lastLogTime + intervalMins * 60 * 1000;
+  // Pre-bed preservation only applies during waking evening or the immediate bedtime transition window, and lasts until
+  // the dog's own time at least, so the card reaches the time it shows (a 01:02 pee is not dropped at 00:38)
+  if (now.getTime() > Math.max(bedtime.getTime() + windowMins * 60 * 1000, standardExpectedTime)) return false;
+
   const isFromToday = lastLogTime >= bedtime.getTime() - 18 * 60 * 60 * 1000;
   const expiresBeforeSleep = standardExpectedTime <= bedtime.getTime() + (intervalMins / 2) * 60 * 1000;
 
@@ -787,11 +786,8 @@ export function predictNextPee(
   const isNightTime = isNightTimeMode(now, sorted, sleepSchedule, tz);
   const isDeepNight = isDeepNightTime(standardExpectedAt, learnedPee.intervalMins, sleepSchedule, tz, now);
   // The pee pre-bed outing ends at bedtime + half the interval, at most 90 min: half a long interval would keep an overdue card until about bedtime + 4 h.
-  // It lasts until the dog's hold time at least, so the card reaches the time it shows (a 01:02 pee is not dropped at 00:38).
   // A post-meal reminder keeps the uncapped bedtime + half the interval.
-  const holdAfterBedtimeMins = (standardExpectedAt.getTime() - getRelevantBedtime(now, sleepSchedule, tz).getTime()) / 60000;
-  const preBedWindowMins = Math.max(Math.min(learnedPee.intervalMins / 2, 90), holdAfterBedtimeMins);
-  const preservePreBedWithoutMeal = shouldPreservePreBedPotty(lastPeeTime, learnedPee.intervalMins, preBedWindowMins, now, sleepSchedule, tz);
+  const preservePreBedWithoutMeal = shouldPreservePreBedPotty(lastPeeTime, learnedPee.intervalMins, Math.min(learnedPee.intervalMins / 2, 90), now, sleepSchedule, tz);
   const preservePreBed = isPostMealReminder
     ? shouldPreservePreBedPotty(lastPeeTime, learnedPee.intervalMins, learnedPee.intervalMins / 2, now, sleepSchedule, tz)
     : preservePreBedWithoutMeal;
@@ -883,6 +879,7 @@ export function predictNextPee(
   };
 }
 
+
 /** The logs of the 14 days up to `now`, the window the cards read. */
 function lastTwoWeeks(activities: Activity[], now: Date): Activity[] {
   return activities.filter((activity) => parseIsoDate(activity.timestamp).getTime() >= now.getTime() - 14 * 24 * 60 * 60 * 1000);
@@ -920,16 +917,6 @@ function getUsualDailyPoopCount(activities: Activity[], now: Date, timeZone: str
   if (logsByDay.size < 3) return null;
   const counts = [...logsByDay.values()].map(countPoopOutings).sort((first, second) => first - second);
   return Math.max(1, counts[Math.floor(counts.length / 2)]);
-}
-
-/** Whether the dog poops on its walks: most of its poops (from 5) logged within 30 min of a pee (Balma: 24 of 26). */
-function isPoopOnWalks(activities: Activity[], now: Date): boolean {
-  const recent = lastTwoWeeks(activities, now);
-  const peeTimes = recent.filter((activity) => activity.type === 'pee').map((activity) => parseIsoDate(activity.timestamp).getTime());
-  const poopTimes = recent.filter((activity) => activity.type === 'poop').map((activity) => parseIsoDate(activity.timestamp).getTime());
-  if (poopTimes.length < 5) return false;
-  const onWalk = poopTimes.filter((poopTime) => peeTimes.some((peeTime) => Math.abs(peeTime - poopTime) <= 30 * 60 * 1000));
-  return onWalk.length / poopTimes.length >= 0.5;
 }
 
 /** Tomorrow's first poop: the morning outing, or the dog's own later time (a dog that poops in the evening). */
@@ -1001,8 +988,6 @@ export function predictNextPoop(
   let nextExpectedAt: Date = standardExpectedAt;
   let mode: ScheduleMode = 'daytime_baseline';
   let reason = '';
-  let isWalkTarget = false;
-  let walkDeltaMins = learnedPoop.deltaMins;
 
   if (isDigestiveAlert) {
     mode = 'daytime_baseline';
@@ -1057,36 +1042,16 @@ export function predictNextPoop(
   } else {
     mode = 'daytime_baseline';
     const usualCount = getUsualDailyPoopCount(past, now, tz);
-    // A dog that poops on its walks poops on the next one (the pee card's; a walk without a poop moves it to the one after),
-    // once its short gaps between poops are over: not before the 25th percentile less the margin, never on the walk it
-    // just pooped on (90 min), nor after tonight's last walk. Its median is no clock: Balma's gaps are 7 h or 14 h.
-    const walk = isPoopOnWalks(past, now) ? predictNextPee(past, profile, now, { ...options, timeZone: tz, sleepSchedule }) : null;
-    const earliestWalkMins = Math.max(90, learnedPoop.lowerQuartileMins - learnedPoop.deltaMins);
-    // Tonight's bedtime: the first after today's 04:00, also for a dog up before its learned wake-up
-    const todayStart = getOccurrenceOfClockTimeInTimezone(now, 4, tz, getLocalHour(now, tz) < 4 ? -1 : 0);
-    const tonightBedtime = getNextOccurrenceOfClockTime(todayStart, sleepSchedule.bedtimeHour, tz);
-    // The pee card's time is when the dog can hold until; the last walk is at bedtime at the latest (once past, due now)
-    const isPeeHoldTime = walk?.nextExpectedAt != null && walk.nextExpectedAt.getTime() === walk.standardExpectedAt?.getTime();
-    const nextWalk = walk?.nextExpectedAt && isPeeHoldTime && walk.nextExpectedAt.getTime() > tonightBedtime.getTime()
-      ? new Date(Math.min(walk.nextExpectedAt.getTime(), Math.max(tonightBedtime.getTime(), now.getTime())))
-      : walk?.nextExpectedAt ?? null;
-    const isNextWalkDue = nextWalk !== null
-      && nextWalk.getTime() >= lastPoopTime + earliestWalkMins * 60 * 1000
-      && nextWalk.getTime() <= tonightBedtime.getTime() + 60 * 60 * 1000;
-    // A dog that poops on its walks whose next walk is after tonight's last one (the pee card already points to the morning)
-    const isLastWalkDone = nextWalk !== null && nextWalk.getTime() > tonightBedtime.getTime() + 60 * 60 * 1000;
-    if ((usualCount !== null && countPoopOutings(todayPoops) >= usualCount) || (isDeepNight && !preservePreBed && !isNextWalkDue) || isLastWalkDone) {
-      // The day's usual poops are done, the next is due in the night, or tonight's walks are over: the morning outing
+    if ((usualCount !== null && countPoopOutings(todayPoops) >= usualCount) || (isDeepNight && !preservePreBed)) {
+      // The day's usual poops are done, or the next is due in the deep night: the morning outing after tonight's bedtime
+      // (the first after today's 04:00, also for a dog up before its learned wake-up)
+      const todayStart = getOccurrenceOfClockTimeInTimezone(now, 4, tz, getLocalHour(now, tz) < 4 ? -1 : 0);
+      const tonightBedtime = getNextOccurrenceOfClockTime(todayStart, sleepSchedule.bedtimeHour, tz);
       const nextWakeup = getNextOccurrenceOfClockTime(tonightBedtime, sleepSchedule.wakeupHour, tz);
       nextExpectedAt = new Date(nextWakeup.getTime() + offsets.morningPoopOffsetMins * 60 * 1000);
       reason = firstPoopReason(nextExpectedAt, tz);
-    } else if (isNextWalkDue && nextWalk && walk) {
-      isWalkTarget = true;
-      walkDeltaMins = walk.deltaMins;
-      // A walk running late is due now, never a past time: the poop card stays amber (see the urgency below)
-      nextExpectedAt = new Date(Math.max(nextWalk.getTime(), now.getTime()));
-      reason = `Next walk (~${formatLocalTime(nextWalk, tz)})`;
     } else {
+      // The time the dog can hold: last poop + its interval, after bedtime too (owner, 2026-12-14: as the pee card)
       nextExpectedAt = standardExpectedAt;
       reason = learnedPoop.isLearned
         ? `Learned average: ~${formatMinutesToXhXX(learnedPoop.intervalMins)} digestive interval`
@@ -1102,7 +1067,6 @@ export function predictNextPoop(
 
       if (!poopedRightBeforeMeal && minsSinceMeal <= postMealPoopDelay + 45) {
         standardExpectedAt = nextExpectedAt;
-        isWalkTarget = false;
         mode = 'post_meal_override';
         nextExpectedAt = new Date(foodTime + postMealPoopDelay * 60 * 1000);
         reason = `Post-meal poop break (~${postMealPoopDelay}m after food)`;
@@ -1113,7 +1077,6 @@ export function predictNextPoop(
 
   // After a hard stool no card points before the pause end: the morning or post-meal times would read "overdue by hours"
   if (isHardStool && nextExpectedAt.getTime() < recoveryEnd) {
-    isWalkTarget = false;
     mode = 'daytime_baseline';
     nextExpectedAt = new Date(recoveryEnd);
     reason = 'Digestive recovery: pause after hard stool';
@@ -1122,15 +1085,13 @@ export function predictNextPoop(
   const diffMins = (nextExpectedAt.getTime() - now.getTime()) / 60000;
   let urgency: 'safe' | 'soon' | 'overdue' = 'safe';
   if (mode !== 'night_sleep' && !isInRecovery) {
-    // A walk running late is the pee card's red: the poop stays amber (vets worry after 24-36 h without one, not hours)
-    if (diffMins <= 0 && !isWalkTarget) urgency = 'overdue';
+    if (diffMins <= 0) urgency = 'overdue';
     else if (diffMins <= 30) urgency = 'soon';
   }
   // Hourly checks after diarrhoea: a steady amber badge for the 12 h, night included, never red on the hour
   if (isDigestiveAlert) urgency = 'soon';
 
-  // A walk's margin is the pee card's: the poop comes with the walk
-  const deltaMins = mode === 'post_meal_override' ? learnedPostMealPoop.deltaMins : isWalkTarget ? walkDeltaMins : learnedPoop.deltaMins;
+  const deltaMins = mode === 'post_meal_override' ? learnedPostMealPoop.deltaMins : learnedPoop.deltaMins;
 
   return {
     nextExpectedAt,

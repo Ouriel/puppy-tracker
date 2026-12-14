@@ -146,7 +146,7 @@ describe("predictionsTranslation utility", () => {
       [[act("pee", "2026-08-14T10:00:00+02:00"), act("poop", "2026-08-14T08:00:00+02:00")], olderDog, "2026-08-14T11:00:00+02:00"],
       // Pee due after bedtime: the last walk before bed
       [[act("pee", "2026-08-14T19:00:00+02:00")], olderDog, "2026-08-14T21:00:00+02:00"],
-      // A dog that poops on its walks: the next poop on the next walk
+      // A dog that poops on its walks: last poop + its learned interval
       [
         ["2026-08-11", "2026-08-12", "2026-08-13", "2026-08-14"].flatMap((day) => [
           act("pee", `${day}T08:00:00+02:00`),
@@ -187,10 +187,10 @@ describe("predictionsTranslation utility", () => {
       "Digestive alert: frequent checks recommended",
       "Digestive recovery: pause after hard stool",
       "Learned average: ~#h bladder interval",
+      "Learned average: ~#h digestive interval",
       "Learned average: ~#h# digestive interval",
       "Meal # of # (~#:#)",
       "Morning outing (~#:#)",
-      "Next walk (~#:#)",
       "Night mode: Young puppy mid-night potty break",
       "No pee recorded yet",
       "No poop recorded yet",
