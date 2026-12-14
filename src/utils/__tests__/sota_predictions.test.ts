@@ -89,20 +89,20 @@ describe('SOTA Prediction Engine & Age-Decay Test Suite', () => {
     expect(result).toMatchObject({ intervalMins: 210, sampleCount: 72, isLearned: true });
   });
 
-  it('2b. Exponential Time Decay (poop): 3 recent 300m gaps outweigh 11 older 600m gaps in the median', () => {
-    const lastPoop = Date.parse('2026-09-06T20:00:00Z');
+  it('2b. Exponential Time Decay (poop): 4 recent 300m gaps outweigh 11 older 600m gaps at the 70th percentile', () => {
+    const lastPoop = Date.parse('2026-09-07T01:00:00Z');
     const poopAt = (time: number): Activity => ({ id: `po-${time}`, puppyId: 'pup-mid', type: 'poop', timestamp: new Date(time).toISOString(), loggedBy: 'Sam' });
-    // Last day: a poop every 300m, ending 2026-09-06 20:00
+    // Last day: a poop every 300m from 05:00, the last at 01:00 before the day ends (04:00)
     const recent = [0, 1, 2, 3, 4].map((index) => poopAt(lastPoop - index * 300 * 60000));
-    // From 26 days earlier: a poop every 600m for ~8 days, ending 2026-08-20 04:00
+    // From 26 days earlier: a poop every 600m for ~8 days
     const olderStart = lastPoop - 26 * 86400000;
     const older = Array.from({ length: 21 }, (_unused, index) => poopAt(olderStart + index * 600 * 60000));
 
     const result = calculateLearnedIntervalMinutes([...recent, ...older], 'poop', 360, { bedtimeHour: 22, wakeupHour: 7 }, 'UTC');
 
-    // Only gaps within one day count (3 recent, 11 older). With e^(-t/10) the 3 recent gaps carry more than half of the
-    // weight; with a 20-day half-life the median would be 600m.
-    expect(result).toMatchObject({ intervalMins: 300, sampleCount: 14, isLearned: true });
+    // Only gaps within one day count. Unweighted, the 4 recent gaps are under a third of them and the 70th percentile
+    // would be 600m; with e^(-t/10) they carry over 70% of the weight.
+    expect(result).toMatchObject({ intervalMins: 300, sampleCount: 15, isLearned: true });
   });
 
   it('3. Sparse Single-Event Days: Single log days do NOT corrupt learned bladder retention', () => {

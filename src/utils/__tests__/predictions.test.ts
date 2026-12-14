@@ -945,7 +945,7 @@ describe('predictions utility — comprehensive test suite', () => {
   });
 
   // 7. Decoupled Predictors & Empirical Morning Sequence Tests
-  describe('Poop on walks and the usual count (Balma-like days)', () => {
+  describe('Poop card: last poop + interval, and the usual count (Balma-like days)', () => {
     // A 10-month dog walked at 09:30, 16:30 and 22:30: she poops on the morning and afternoon walks
     const adult = { ...PISTACHE, birthDate: '2025-10-10', targetMealsPerDay: 2 };
     const schedule = { bedtimeHour: 22.5, wakeupHour: 9.5, bedtimeStr: '22:30', wakeupStr: '09:30' };
@@ -959,39 +959,30 @@ describe('predictions utility — comprehensive test suite', () => {
       calculatePredictions(newestFirst([...history, ...today]), adult, new Date(`2026-08-14T${time}:00+02:00`), 'Europe/Paris', schedule);
     const morning = [act('pee', '2026-08-14T09:30:00+02:00'), act('poop', '2026-08-14T09:35:00+02:00')];
 
-    it('expects the next poop on the next walk, the pee card\'s', () => {
+    // Owner, 2026-12-14: the poop card is the time the dog can hold, as the pee card: last poop + its same-day interval
+    it('after the morning poop: last poop + its 7 h interval, not the pee card\'s next walk', () => {
       const pred = predictAt(morning, '10:00');
 
-      expect(pred.poopReason).toBe('Next walk (~16:30)');
-      expect(at(pred.nextPoopExpectedAt!)).toBe(at(pred.nextPeeExpectedAt!));
+      expect(pred.poopReason).toBe('Learned average: ~7h digestive interval');
+      expect(at(pred.nextPoopExpectedAt!)).toBe('2026-08-14 16:35');
     });
 
-    it('moves to the walk after when a walk passes without a poop', () => {
+    it('past that time without a poop, the card turns red, as the pee card does', () => {
       const pred = predictAt([...morning, act('pee', '2026-08-14T16:30:00+02:00')], '17:00');
 
-      // The pee card keeps the time the dog can hold (23:30); the poop comes with the last walk, at bedtime at the latest
-      expect(pred.peeReason).toBe('Learned average: ~7h bladder interval');
-      expect(pred.poopReason).toBe('Next walk (~22:30)');
+      expect([pred.poopReason, at(pred.nextPoopExpectedAt!), pred.poopUrgency]).toEqual(['Learned average: ~7h digestive interval', '2026-08-14 16:35', 'overdue']);
     });
 
-    it('keeps a late walk amber on the poop card: the pee card turns red', () => {
-      const pred = predictAt(morning, '17:00');
-
-      expect(pred.peeUrgency).toBe('overdue');
-      expect(pred.poopUrgency).toBe('soon');
-    });
-
-    it('follows the walks from an early wake-up too, before the learned 09:30', () => {
+    it('an early poop (07:05, before the learned 09:30 wake-up) counts from its own time', () => {
       const early = [act('pee', '2026-08-14T07:00:00+02:00'), act('poop', '2026-08-14T07:05:00+02:00')];
 
-      // Tonight's bedtime is the bound at 07:30 as at 09:31: the card does not jump when the learned wake-up passes
-      for (const time of ['07:30', '09:31']) expect(predictAt(early, time).poopReason).toBe('Next walk (~14:00)');
+      for (const time of ['07:30', '09:31']) expect(at(predictAt(early, time).nextPoopExpectedAt!)).toBe('2026-08-14 14:05');
     });
 
     it('counts two poops on the same walk once toward the usual count', () => {
       const pred = predictAt([...morning, act('poop', '2026-08-14T09:55:00+02:00')], '10:00');
 
-      expect(pred.poopReason).toBe('Next walk (~16:30)');
+      expect([pred.poopReason, at(pred.nextPoopExpectedAt!)]).toEqual(['Learned average: ~7h digestive interval', '2026-08-14 16:55']);
     });
 
     it('points at the morning outing once the day\'s usual 2 poops are done', () => {
@@ -1002,20 +993,22 @@ describe('predictions utility — comprehensive test suite', () => {
       expect(pred.poopUrgency).toBe('safe');
     });
 
-    it('a late walk is due now on the poop card, never a past time', () => {
-      const pred = predictAt(morning, '17:00');
+    it('no second poop by the evening: red until bedtime + 1 h, then the morning outing', () => {
+      const today = [...morning, act('pee', '2026-08-14T16:30:00+02:00'), act('pee', '2026-08-14T22:00:00+02:00')];
 
-      expect(pred.poopReason).toBe('Next walk (~16:30)');
-      expect(at(pred.nextPoopExpectedAt!)).toBe('2026-08-14 17:00');
-      expect(pred.poopUrgency).toBe('soon');
+      expect(predictAt(today, '22:10').poopUrgency).toBe('overdue');
+      const asleep = predictAt(today, '23:35');
+      expect([asleep.poopReason, at(asleep.nextPoopExpectedAt!), asleep.poopUrgency]).toEqual(['Morning outing (~09:35)', '2026-08-15 09:35', 'safe']);
     });
 
-    it('after tonight\'s last walk without a poop: the morning outing, not a red card until bedtime', () => {
-      const pred = predictAt([...morning, act('pee', '2026-08-14T16:30:00+02:00'), act('pee', '2026-08-14T22:00:00+02:00')], '22:10');
+    it('a poop due after bedtime + 1 h keeps its own time until then, then the morning outing', () => {
+      // Late first poop at 17:00 + 7 h = 00:00, after bedtime (22:30) + 1 h
+      const today = [act('pee', '2026-08-14T16:55:00+02:00'), act('poop', '2026-08-14T17:00:00+02:00')];
 
-      expect(pred.poopReason).toBe('Morning outing (~09:35)');
-      expect(at(pred.nextPoopExpectedAt!)).toBe('2026-08-15 09:35');
-      expect(pred.poopUrgency).toBe('safe');
+      const beforeIt = predictAt(today, '23:45');
+      expect([at(beforeIt.nextPoopExpectedAt!), beforeIt.poopUrgency]).toEqual(['2026-08-15 00:00', 'soon']);
+      const after = calculatePredictions(newestFirst([...history, ...today]), adult, new Date('2026-08-15T00:01:00+02:00'), 'Europe/Paris', schedule);
+      expect([after.poopReason, at(after.nextPoopExpectedAt!), after.poopUrgency]).toEqual(['Morning outing (~09:35)', '2026-08-15 09:35', 'safe']);
     });
 
     it('a dog up before its learned wake-up that has done its usual poops: tomorrow\'s morning outing, not today\'s', () => {
@@ -1028,23 +1021,6 @@ describe('predictions utility — comprehensive test suite', () => {
       expect(pred.poopReason).toBe('Morning outing (~09:35)');
       expect(at(pred.nextPoopExpectedAt!)).toBe('2026-08-15 09:35');
       expect(pred.poopUrgency).toBe('safe');
-    });
-
-    it('a dog with no pee logs gets no walk target: the same-day interval', () => {
-      const poopsOnly = ['2026-08-10', '2026-08-11', '2026-08-12', '2026-08-13']
-        .flatMap((day) => [act('poop', `${day}T09:35:00+02:00`), act('poop', `${day}T16:35:00+02:00`)]);
-      const pred = calculatePredictions(newestFirst([...poopsOnly, act('poop', '2026-08-14T09:35:00+02:00')]), adult, new Date('2026-08-14T10:00:00+02:00'), 'Europe/Paris', schedule);
-
-      expect(pred.poopReason).toBe('Learned average: ~7h digestive interval');
-      expect(at(pred.nextPoopExpectedAt!)).toBe('2026-08-14 16:35');
-    });
-
-    it('under 5 poops in the 14 days the walk rule is off', () => {
-      const twoDays = ['2026-08-12', '2026-08-13'].flatMap((day) => [act('pee', `${day}T09:30:00+02:00`), act('poop', `${day}T09:35:00+02:00`), act('pee', `${day}T16:30:00+02:00`)]);
-      const pred = calculatePredictions(newestFirst([...twoDays, ...morning]), adult, new Date('2026-08-14T10:00:00+02:00'), 'Europe/Paris', schedule);
-
-      expect(pred.poopReason).toBe('Standard digestive interval (~6h)');
-      expect(at(pred.nextPoopExpectedAt!)).toBe('2026-08-14 15:35');
     });
 
     it('learns the usual count from 3 finished days: with 2, the day\'s 2nd poop does not end the day', () => {

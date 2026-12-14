@@ -161,6 +161,12 @@ function brokenInvariants({ timeZone, now, profile, activities }: Case): string[
   const holdUntil = result.standardPeeExpectedAt?.getTime();
   if (result.peeMode === 'daytime_baseline' && !result.peeReason.startsWith('First pee of the day') && result.nextPeeExpectedAt
     && holdUntil !== undefined && result.nextPeeExpectedAt.getTime() < holdUntil - MINUTE) broken.push('pee: due before the dog\'s hold time');
+  // Owner, 2026-12-14: the poop card too (no walk or bedtime target), except the morning targets and the diarrhoea checks
+  const poopHoldUntil = result.standardPoopExpectedAt?.getTime();
+  if (result.poopMode === 'daytime_baseline' && !/^(First poop of the day|Morning outing|Digestive alert)/.test(result.poopReason)
+    && result.nextPoopExpectedAt && poopHoldUntil !== undefined && result.nextPoopExpectedAt.getTime() < poopHoldUntil - MINUTE) {
+    broken.push('poop: due before the dog\'s hold time');
+  }
   return broken;
 }
 
