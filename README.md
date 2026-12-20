@@ -14,7 +14,7 @@ React 19 · Vite 8 · HeroUI v3 · Tailwind 4 · Vercel serverless functions · 
 
 **Part 1, for the family:** [What it does](#what-it-does) · [Signing in](#signing-in-and-families) · [Dashboard](#dashboard) · [Logging](#logging-an-event) · [History](#history) · [Health passport](#health-passport) · [Settings](#settings) · [Phone, offline, updates](#phone-install-offline-and-updates)
 
-**Part 2, for developers:** [Architecture](#architecture) · [Auth](#auth-and-permissions) · [Data model](#data-model) · [Caching](#caching-and-freshness) · [Local setup](#local-setup) · [Scripts](#scripts) · [Testing](#testing) · [CI/CD](#cicd) · [Known limitations](#known-limitations)
+**Part 2, for developers:** [Architecture](#architecture) · [Auth](#auth-and-permissions) · [Data model](#data-model) · [Caching](#caching-and-freshness) · [Local setup](#local-setup) · [Scripts](#scripts) · [Testing](#testing) · [CI/CD](#cicd) · [Known limitations](#known-limitations) · [Contributing](#contributing) · [License](#license)
 
 ---
 
@@ -283,3 +283,11 @@ npm test
 - **Deleting a dog hides it**, for everyone: its profile, logs and health records stay in the database, and only the deletion of the household's last account deletes them for good. The owner and the family's Admin see it under **Deleted dogs** (Settings > Dogs) and **Restore** brings it back with everything. A deleted dog takes no new log or health record.
 - **CSV exports are comma-separated**: Excel set to French may put every column in column A.
 - **One owner per installation**: only the owner's account moves accounts between households and revokes them (a family's Admin only invites; the invitee joins with their own yes).
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) explains how to set up, test and open a pull request. Report security problems privately ([SECURITY.md](SECURITY.md)). Everyone follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## License
+
+The source is public under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). You may use, change and share it for any noncommercial purpose: personal use, hobby projects, study, charities and schools. Commercial use needs the author's written permission: [open an issue](https://github.com/Ouriel/puppy-tracker/issues/new/choose) to ask.
