@@ -128,6 +128,7 @@ PupPace — Smart Household Puppy Activity Tracker & Potty Predictor. React 19 +
 
 - `@vercel/node` is not installed: the API imports `VercelRequest` and `VercelResponse` from `api/_vercel.ts`, a copy of its types (Vercel builds the functions with its own runtime). The package only brought types, plus `tar`, `path-to-regexp`, `undici` 5 and `ajv` versions with open security alerts. If its helpers change (`send`, `json`, `status`, `redirect`, `query`, `cookies`, `body`), update that file.
 - `npm audit` still reports `glob` and `minimatch` under `vite-plugin-pwa` → `workbox-build`: build time only, nothing shipped to users. `npm audit fix --force` would downgrade `vite-plugin-pwa` to 1.x; wait for a `workbox-build` release instead.
+- The app is under the PolyForm Noncommercial License (`LICENSE.md`, SPDX `PolyForm-Noncommercial-1.0.0` in `package.json`). A new dependency needs a permissive license (MIT, ISC, BSD, Apache-2.0 and the like): GPL or AGPL code can't ship under noncommercial terms. Change both repos' license together (Sync with TipsyTap).
 
 ### Sync with TipsyTap
 
